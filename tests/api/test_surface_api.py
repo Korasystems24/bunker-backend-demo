@@ -1,0 +1,69 @@
+"""Поле surface в GET /bunkers/{id}/measurements/latest (шаг 6 плана отрисовки)."""
+
+from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING
+
+import pytest
+import pytest_asyncio
+from fastapi import FastAPI
+from httpx import AsyncClient
+from sqlalchemy import text
+from tests.conftest import auth_headers, load_fixture
+
+if TYPE_CHECKING:
+    from src.bootstrap import Container
+
+LATEST_URL = "/api/v1/bunkers/bunker-1/measurements/latest"
+
+
+@pytest_asyncio.fixture
+async def fresh_bunkers(app: FastAPI) -> AsyncIterator[None]:
+    container: Container = app.state.container
+    async with container.engine.begin() as conn:
+        await conn.execute(
+            text(
+                "TRUNCATE measurements, beam_readings, buildup_zones, edge_events, "
+                "ingest_ledger, edge_nodes, alerts, geometries, bunkers CASCADE"
+            )
+        )
+    yield
+
+
+pytestmark = pytest.mark.usefixtures("fresh_bunkers")
+
+
+async def post_telemetry(client: AsyncClient, app: FastAPI) -> None:
+    response = await client.post(
+        "/api/v1/telemetry", json=load_fixture("telemetry-valid.json"), headers=auth_headers(app)
+    )
+    assert response.status_code == 200
+
+
+async def test_surface_with_mbr_geometry(client: AsyncClient, app: FastAPI) -> None:
+    await client.post(
+        "/api/v1/geometry", json=load_fixture("geometry-mbr-umb01.json"), headers=auth_headers(app)
+    )
+    await post_telemetry(client, app)
+
+    response = await client.get(LATEST_URL)
+
+    assert response.status_code == 200
+    surface = response.json()["surface"]
+    assert surface is not None
+    assert (surface["nx"], surface["ny"]) == (18, 18)
+    assert len(surface["x"]) == 18 and len(surface["y"]) == 18
+    assert len(surface["z"]) == 18 and all(len(row) == 18 for row in surface["z"])
+    flat = [z for row in surface["z"] for z in row]
+    assert surface["min"] == pytest.approx(min(flat))
+    assert surface["max"] == pytest.approx(max(flat))
+    assert 0.0 <= surface["min"] <= surface["max"] <= 3.4
+    assert len(response.json()["beams"]) == 64  # лучи как раньше
+
+
+async def test_surface_null_without_mbr_geometry(client: AsyncClient, app: FastAPI) -> None:
+    await post_telemetry(client, app)
+
+    response = await client.get(LATEST_URL)
+
+    assert response.status_code == 200
+    assert response.json()["surface"] is None

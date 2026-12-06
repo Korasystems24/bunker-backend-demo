@@ -33,6 +33,33 @@ def half_widths(dims: MbrDimensions, z: float) -> tuple[float, float]:
     raise ValueError(f"z={z} is not covered by vessel sections")
 
 
+def floor_height(dims: MbrDimensions, x: float, y: float) -> float:
+    """Наименьшая высота z >= bottom_height, где точка (x, y) помещается в сечение.
+
+    Ширины не убывают с высотой, поэтому множество подходящих z — луч вверх:
+    если точка внутри нижнего сечения — bottom_height; если не помещается даже
+    на top_height — top_height; иначе граница ищется бисекцией.
+    """
+
+    def fits(z: float) -> bool:
+        half_x, half_y = half_widths(dims, z)
+        return abs(x) <= half_x and abs(y) <= half_y
+
+    if fits(dims.bottom_height):
+        return dims.bottom_height
+    if not fits(dims.top_height):
+        return dims.top_height
+
+    low, high = dims.bottom_height, dims.top_height
+    for _ in range(BISECTION_STEPS):
+        middle = (low + high) / 2
+        if fits(middle):
+            high = middle
+        else:
+            low = middle
+    return high
+
+
 def is_inside(dims: MbrDimensions, point: Vec3, tol: float = 0.0) -> bool:
     """Точка внутри стенок и не ниже дна; сверху не ограничена."""
     x, y, z = point

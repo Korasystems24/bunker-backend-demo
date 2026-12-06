@@ -59,10 +59,23 @@ class MeasurementOut(pydantic.BaseModel):
     mass: float | None = None
 
 
+class SurfaceOut(pydantic.BaseModel):
+    """Сетка поверхности руды: z[j][i] — высота в узле (x[i], y[j])."""
+
+    nx: int
+    ny: int
+    x: list[float]
+    y: list[float]
+    z: list[list[float]]
+    min: float
+    max: float
+
+
 class LatestMeasurementOut(MeasurementOut):
     """Детальное представление /latest: измерение вместе с 64 лучами."""
 
     beams: list[BeamReadingOut]
+    surface: SurfaceOut | None = None
 
 
 class MeasurementsPageOut(pydantic.BaseModel):

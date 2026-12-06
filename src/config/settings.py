@@ -53,6 +53,13 @@ class GeometrySettings(pydantic.BaseModel):
     pose_correction_deg: dict[str, float] = pydantic.Field(default_factory=dict)
 
 
+class SurfaceSettings(pydantic.BaseModel):
+    """Параметры поверхности руды: размер сетки и степень IDW."""
+
+    grid_size: int = pydantic.Field(default=18, ge=2)
+    idw_power: float = pydantic.Field(default=2.0, gt=0)
+
+
 class LoggingSettings(pydantic.BaseModel):
     level: str = "INFO"
     json_logs: bool = False
@@ -73,6 +80,7 @@ class Settings(pydantic_settings.BaseSettings):
     buildup: BuildupSettings = pydantic.Field(default_factory=BuildupSettings)
     catalog: CatalogSettings = pydantic.Field(default_factory=CatalogSettings)
     geometry: GeometrySettings = pydantic.Field(default_factory=GeometrySettings)
+    surface: SurfaceSettings = pydantic.Field(default_factory=SurfaceSettings)
     logging: LoggingSettings = pydantic.Field(default_factory=LoggingSettings)
 
     @pydantic.model_validator(mode="after")

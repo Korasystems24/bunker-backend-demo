@@ -17,6 +17,7 @@ from src.api.schemas.query import (
     LatestMeasurementOut,
     MeasurementOut,
     MeasurementsPageOut,
+    SurfaceOut,
 )
 from src.application.query.service import MAX_PAGE_LIMIT
 from src.domain.entities.measurement import Measurement
@@ -91,12 +92,14 @@ async def get_geometry(
 @router.get("/{bunker_id}/measurements/latest")
 async def get_latest_measurement(bunker_id: str, container: ContainerDep) -> LatestMeasurementOut:
     measurement, beams = await container.query.get_latest_measurement(bunker_id)
+    surface = await container.query.get_surface(bunker_id, beams)
     return LatestMeasurementOut(
         **_measurement_out(measurement).model_dump(),
         beams=[
             BeamReadingOut(beam_name=b.beam_name, height=b.height, status=b.status)
             for b in beams
         ],
+        surface=None if surface is None else SurfaceOut(**surface.model_dump()),
     )
 
 

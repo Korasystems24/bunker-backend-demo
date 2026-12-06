@@ -1,0 +1,322 @@
+[
+ {
+  "beam_name": "A1",
+  "height": 2.6199588421751168,
+  "status": "TooShort, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "A2",
+  "height": 2.6088070309110316,
+  "status": "NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "A3",
+  "height": 2.6021545551137892,
+  "status": "TooShort, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "A4",
+  "height": 2.6000520441410795,
+  "status": "TooShort, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "A5",
+  "height": 2.602515499370937,
+  "status": "TooShort, NotUsed"
+ },
+ {
+  "beam_name": "A6",
+  "height": 2.6,
+  "status": "TooLong, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "A7",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "A8",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "B1",
+  "height": 2.1764082616125333,
+  "status": "NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "B2",
+  "height": 2.639429839297017,
+  "status": "TooShort, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "B3",
+  "height": 2.6314786729917867,
+  "status": "TooShort, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "B4",
+  "height": 2.627854297267652,
+  "status": "TooShort, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "B5",
+  "height": 2.628584295812331,
+  "status": "TooShort, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "B6",
+  "height": 2.633663112896114,
+  "status": "TooShort, NotUsed"
+ },
+ {
+  "beam_name": "B7",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "B8",
+  "height": 2.656679788258935,
+  "status": "TooShort, NotUsed"
+ },
+ {
+  "beam_name": "C1",
+  "height": 2.6689469493314135,
+  "status": "TooShort, NotUsed"
+ },
+ {
+  "beam_name": "C2",
+  "height": 2.609953834479464,
+  "status": "NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "C3",
+  "height": 2.6937574123375474,
+  "status": "NotUsed, WeakSignal, OutOfReposeAngle, TopOutOfReposeAngle"
+ },
+ {
+  "beam_name": "C4",
+  "height": 2.7119966060217813,
+  "status": "TooShort, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "C5",
+  "height": 2.7339498001986953,
+  "status": "TooShort, NotUsed, WeakSignal, OutOfReposeAngle, TopOutOfReposeAngle"
+ },
+ {
+  "beam_name": "C6",
+  "height": 2.7594499178049015,
+  "status": "TooShort, NotUsed"
+ },
+ {
+  "beam_name": "C7",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "C8",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "D1",
+  "height": 1.8617629979992691,
+  "status": "NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "D2",
+  "height": 1.6346667261933563,
+  "status": "NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "D3",
+  "height": 1.288378292592278,
+  "status": "OutOfReposeAngle"
+ },
+ {
+  "beam_name": "D4",
+  "height": 1.5989718143160059,
+  "status": ""
+ },
+ {
+  "beam_name": "D5",
+  "height": 1.257618251545611,
+  "status": "TooLong, NotUsed, TopOutOfReposeAngle"
+ },
+ {
+  "beam_name": "D6",
+  "height": 1.5424245357092452,
+  "status": "TooLong, NotUsed"
+ },
+ {
+  "beam_name": "D7",
+  "height": 1.7710544181008467,
+  "status": "TooLong, NotUsed"
+ },
+ {
+  "beam_name": "D8",
+  "height": 1.9934841201796778,
+  "status": "TooLong, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "E1",
+  "height": 1.7945566033076212,
+  "status": "NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "E2",
+  "height": 1.052560813209086,
+  "status": "NotUsed, WeakSignal, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "E3",
+  "height": 1.5975007472851364,
+  "status": "NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "E4",
+  "height": 1.2301413522152456,
+  "status": "NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "E5",
+  "height": 1.4362607705761334,
+  "status": "TooLong, NotUsed, WeakSignal, OutOfReposeAngle, TopOutOfReposeAngle"
+ },
+ {
+  "beam_name": "E6",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "E7",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "E8",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "F1",
+  "height": 0.9840036560643779,
+  "status": "NotUsed, WeakSignal, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "F2",
+  "height": 2.691195018076808,
+  "status": "TooShort, NotUsed, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "F3",
+  "height": 1.6753451612377748,
+  "status": "OutOfReposeAngle"
+ },
+ {
+  "beam_name": "F4",
+  "height": 1.7650295594683485,
+  "status": ""
+ },
+ {
+  "beam_name": "F5",
+  "height": 1.7597329610522898,
+  "status": ""
+ },
+ {
+  "beam_name": "F6",
+  "height": 1.821017334154225,
+  "status": ""
+ },
+ {
+  "beam_name": "F7",
+  "height": 1.7986904686090115,
+  "status": ""
+ },
+ {
+  "beam_name": "F8",
+  "height": 1.991032008277416,
+  "status": "TooLong, NotUsed, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "G1",
+  "height": 2.6718834621531196,
+  "status": "TooShort, NotUsed, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "G2",
+  "height": 2.485647877363686,
+  "status": "NotUsed, WeakSignal, OutOfReposeAngle, TopOutOfReposeAngle"
+ },
+ {
+  "beam_name": "G3",
+  "height": 2.699248397402234,
+  "status": "TooShort, NotUsed, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "G4",
+  "height": 2.6545345338809447,
+  "status": "NotUsed, WeakSignal, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "G5",
+  "height": 2.7418284167037443,
+  "status": "TooShort, NotUsed, WeakSignal, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "G6",
+  "height": 2.768436854148282,
+  "status": "TooShort, NotUsed, WeakSignal, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "G7",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "G8",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "H1",
+  "height": 0.625619758932725,
+  "status": "NotUsed, WeakSignal, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "H2",
+  "height": 0.7418808797196621,
+  "status": "NotUsed, WeakSignal, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "H3",
+  "height": 2.527935650332663,
+  "status": "TopOutOfReposeAngle"
+ },
+ {
+  "beam_name": "H4",
+  "height": 2.6313670142234264,
+  "status": "TooShort, NotUsed, WeakSignal, OutOfReposeAngle"
+ },
+ {
+  "beam_name": "H5",
+  "height": 2.6350033727628257,
+  "status": "TooShort, NotUsed, WeakSignal"
+ },
+ {
+  "beam_name": "H6",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "H7",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ },
+ {
+  "beam_name": "H8",
+  "height": 0.0,
+  "status": "Unknown, NotUsed, Disabled, DistanceNotUpdating"
+ }
+]

@@ -1258,6 +1258,16 @@
             },
             "type": "array",
             "title": "Beams"
+          },
+          "surface": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SurfaceOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -1700,6 +1710,62 @@
           "series"
         ],
         "title": "StatsOut"
+      },
+      "SurfaceOut": {
+        "properties": {
+          "nx": {
+            "type": "integer",
+            "title": "Nx"
+          },
+          "ny": {
+            "type": "integer",
+            "title": "Ny"
+          },
+          "x": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "X"
+          },
+          "y": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Y"
+          },
+          "z": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Z"
+          },
+          "min": {
+            "type": "number",
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "nx",
+          "ny",
+          "x",
+          "y",
+          "z",
+          "min",
+          "max"
+        ],
+        "title": "SurfaceOut",
+        "description": "Сетка поверхности руды: z[j][i] — высота в узле (x[i], y[j])."
       },
       "TelemetryPacketIn": {
         "properties": {

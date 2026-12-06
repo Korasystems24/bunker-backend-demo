@@ -4,7 +4,7 @@ beams отдаются только в /latest, limit жёстко ограни�
 только из серверных бакетов stats (continuous aggregate measurements_hourly).
 """
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 
 from src.domain.entities.bunker import Bunker
@@ -18,6 +18,7 @@ from src.domain.exceptions import (
 )
 from src.domain.geometry.from_mbr import geometry_from_mbr
 from src.domain.geometry.pose import apply_pose_correction
+from src.domain.geometry.surface import Surface, build_surface
 from src.domain.ports.bunker_repository import BunkerRepository
 from src.domain.ports.catalog_provider import CatalogProvider
 from src.domain.ports.health_repository import HealthRepository
@@ -48,6 +49,8 @@ class QueryService:
         *,
         edge_stale_after_sec: int,
         buildup_threshold_m: float,
+        surface_grid_size: int,
+        surface_idw_power: float,
     ) -> None:
         self._measurements = measurements
         self._bunkers = bunkers
@@ -56,6 +59,8 @@ class QueryService:
         self._pose_correction_deg = pose_correction_deg
         self._edge_stale_after_sec = edge_stale_after_sec
         self._deviation_threshold_m = buildup_threshold_m
+        self._surface_grid_size = surface_grid_size
+        self._surface_idw_power = surface_idw_power
 
     async def list_bunkers(self) -> list[Bunker]:
         return await self._bunkers.list_bunkers(
@@ -74,6 +79,20 @@ class QueryService:
         if geometry is None:
             raise BunkerNotFoundError()
         return geometry
+
+    async def get_surface(
+        self, bunker_id: str, beams: Sequence[BeamReading]
+    ) -> Surface | None:
+        """Поверхность руды по лучам кадра; только для геометрии из MBR."""
+        geometry = await self.get_geometry(bunker_id)
+        if geometry.source != "mbr":
+            return None
+        return build_surface(
+            geometry,
+            beams,
+            grid_size=self._surface_grid_size,
+            power=self._surface_idw_power,
+        )
 
     async def get_latest_measurement(self, bunker_id: str) -> tuple[Measurement, list[BeamReading]]:
         await self._ensure_bunker(bunker_id)
