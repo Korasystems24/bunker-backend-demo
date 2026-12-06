@@ -1,5 +1,6 @@
 """Порт справочника бункеров и их геометрии (read-сторона Query API)."""
 
+from datetime import datetime
 from typing import Protocol
 
 from src.domain.entities.bunker import Bunker
@@ -22,4 +23,8 @@ class BunkerRepository(Protocol):
 
     async def get_mbr_geometry(self, bunker_id: str) -> MbrGeometry | None:
         """Сырые настройки MBR бункера, если edgepc их уже прислал."""
+        ...
+
+    async def get_mbr_received_at(self, bunker_id: str) -> datetime | None:
+        """Время получения геометрии от edgepc; None, если её ещё не было."""
         ...

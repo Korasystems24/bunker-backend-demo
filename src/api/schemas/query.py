@@ -76,6 +76,8 @@ class LatestMeasurementOut(MeasurementOut):
 
     beams: list[BeamReadingOut]
     surface: SurfaceOut | None = None
+    # Время получения геометрии в ISO-8601 UTC; None — геометрия из каталога.
+    geometry_version: str | None = None
 
 
 class MeasurementsPageOut(pydantic.BaseModel):

@@ -93,6 +93,7 @@ async def get_geometry(
 async def get_latest_measurement(bunker_id: str, container: ContainerDep) -> LatestMeasurementOut:
     measurement, beams = await container.query.get_latest_measurement(bunker_id)
     surface = await container.query.get_surface(bunker_id, beams)
+    geometry_version = await container.query.get_geometry_version(bunker_id)
     return LatestMeasurementOut(
         **_measurement_out(measurement).model_dump(),
         beams=[
@@ -100,6 +101,7 @@ async def get_latest_measurement(bunker_id: str, container: ContainerDep) -> Lat
             for b in beams
         ],
         surface=None if surface is None else SurfaceOut(**surface.model_dump()),
+        geometry_version=geometry_version,
     )
 
 

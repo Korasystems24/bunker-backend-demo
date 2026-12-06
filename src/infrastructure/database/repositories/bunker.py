@@ -5,6 +5,8 @@
 online в выдаче — по last_seen_at; status/alerts ведёт SilenceMonitor.
 """
 
+from datetime import datetime
+
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -86,6 +88,13 @@ class SqlBunkerRepository(BunkerRepository):
             if model is None or model.mbr is None:
                 return None
             return MbrGeometry.model_validate(model.mbr)
+
+    async def get_mbr_received_at(self, bunker_id: str) -> datetime | None:
+        async with self._sessions() as session:
+            model = await session.get(GeometryModel, bunker_id)
+            if model is None:
+                return None
+            return model.mbr_received_at
 
     async def save_mbr_geometry_in_session(
         self,

@@ -1268,6 +1268,17 @@
                 "type": "null"
               }
             ]
+          },
+          "geometry_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Geometry Version"
           }
         },
         "type": "object",

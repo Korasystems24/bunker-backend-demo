@@ -80,6 +80,16 @@ class QueryService:
             raise BunkerNotFoundError()
         return geometry
 
+    async def get_geometry_version(self, bunker_id: str) -> str | None:
+        """Версия геометрии — время её получения в ISO-8601 UTC.
+
+        None, если геометрия ещё не приходила и используется каталожная.
+        """
+        received_at = await self._bunkers.get_mbr_received_at(bunker_id)
+        if received_at is None:
+            return None
+        return received_at.astimezone(UTC).isoformat()
+
     async def get_surface(
         self, bunker_id: str, beams: Sequence[BeamReading]
     ) -> Surface | None:

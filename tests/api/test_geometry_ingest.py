@@ -271,3 +271,65 @@ class TestPoseCorrectionSetting:
         )
         assert float(str(stored)) == -45.0
 
+
+
+LATEST_URL = "/api/v1/bunkers/bunker-1/measurements/latest"
+
+
+async def latest_geometry_version(client: AsyncClient) -> object:
+    response = await client.get(LATEST_URL)
+    assert response.status_code == 200
+    return response.json()["geometry_version"]
+
+
+class TestGeometryVersionInLatest:
+    """Фронтенд перезапрашивает /geometry, когда меняется geometry_version."""
+
+    async def _post_telemetry(self, client: AsyncClient, app: FastAPI) -> None:
+        response = await client.post(
+            "/api/v1/telemetry",
+            json=load_fixture("telemetry-valid.json"),
+            headers=auth_headers(app),
+        )
+        assert response.status_code == 200
+
+    async def test_catalog_geometry_has_no_version(
+        self, client: AsyncClient, app: FastAPI
+    ) -> None:
+        await self._post_telemetry(client, app)
+
+        assert await latest_geometry_version(client) is None
+
+    async def test_version_after_geometry(self, client: AsyncClient, app: FastAPI) -> None:
+        await self._post_telemetry(client, app)
+        await client.post(URL, json=mbr_payload(), headers=auth_headers(app))
+
+        version = await latest_geometry_version(client)
+
+        assert isinstance(version, str)
+        assert version.endswith("+00:00")
+
+    async def test_same_geometry_keeps_version(self, client: AsyncClient, app: FastAPI) -> None:
+        await self._post_telemetry(client, app)
+        await client.post(URL, json=mbr_payload(), headers=auth_headers(app))
+        first = await latest_geometry_version(client)
+
+        await client.post(URL, json=mbr_payload(), headers=auth_headers(app))
+
+        assert await latest_geometry_version(client) == first
+
+    async def test_changed_geometry_changes_version(
+        self, client: AsyncClient, app: FastAPI
+    ) -> None:
+        await self._post_telemetry(client, app)
+        await client.post(URL, json=mbr_payload(), headers=auth_headers(app))
+        first = await latest_geometry_version(client)
+
+        changed = mbr_payload()
+        changed["sensor"]["gamma"] = -40.0
+        await client.post(URL, json=changed, headers=auth_headers(app))
+        second = await latest_geometry_version(client)
+
+        assert first is not None
+        assert second is not None
+        assert second != first
