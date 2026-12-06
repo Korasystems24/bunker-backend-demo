@@ -50,7 +50,7 @@ class QueryService:
         edge_stale_after_sec: int,
         buildup_threshold_m: float,
         surface_grid_size: int,
-        surface_idw_power: float,
+        surface_sigma_m: float,
     ) -> None:
         self._measurements = measurements
         self._bunkers = bunkers
@@ -60,7 +60,7 @@ class QueryService:
         self._edge_stale_after_sec = edge_stale_after_sec
         self._deviation_threshold_m = buildup_threshold_m
         self._surface_grid_size = surface_grid_size
-        self._surface_idw_power = surface_idw_power
+        self._surface_sigma_m = surface_sigma_m
 
     async def list_bunkers(self) -> list[Bunker]:
         return await self._bunkers.list_bunkers(
@@ -91,7 +91,7 @@ class QueryService:
             geometry,
             beams,
             grid_size=self._surface_grid_size,
-            power=self._surface_idw_power,
+            sigma=self._surface_sigma_m,
         )
 
     async def get_latest_measurement(self, bunker_id: str) -> tuple[Measurement, list[BeamReading]]:

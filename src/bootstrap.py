@@ -64,7 +64,7 @@ def build_container(settings: Settings | None = None) -> Container:
         edge_stale_after_sec=settings.api.edge_stale_after_sec,
         buildup_threshold_m=settings.buildup.deviation_threshold_m,
         surface_grid_size=settings.surface.grid_size,
-        surface_idw_power=settings.surface.idw_power,
+        surface_sigma_m=settings.surface.sigma_m,
     )
     silence = SilenceMonitor(
         health=health,

@@ -1,8 +1,8 @@
-"""Поверхность руды по концам годных лучей: IDW (Shepard, 1968), своя реализация.
+"""Поверхность руды по концам годных лучей: гауссовы веса (Надарая — Ватсон), своя реализация.
 
-edge-agent, docs/plans/mbr-surface-rendering.md, шаг 6. Метод — обратно
-взвешенные расстояния по горизонтали; снизу ограничение «дном» под узлом
-(высота, где стенки бункера доходят до узла), сверху — высотой бункера.
+edge-agent, docs/plans/mbr-surface-rendering.md, шаг 6. Высота узла — среднее
+высот опорных точек с весами exp(−d² / 2σ²) по горизонтали; снизу ограничение
+«дном» под узлом (высота, где стенки бункера доходят до узла), сверху — высотой бункера.
 """
 
 import json
@@ -14,7 +14,7 @@ import pytest
 from src.domain.entities.geometry import Geometry, GeometryShape
 from src.domain.geometry.from_mbr import geometry_from_mbr
 from src.domain.geometry.mbr_geometry import MbrGeometry
-from src.domain.geometry.surface import beam_end_point, build_surface, idw_height
+from src.domain.geometry.surface import beam_end_point, build_surface, kernel_height
 from src.domain.geometry.vessel import floor_height
 from src.domain.value_objects.beam_reading import BeamReading
 
@@ -77,24 +77,27 @@ class TestFloorHeight:
         assert floor_height(load_mbr().dimensions, x, y) == pytest.approx(expected, abs=1e-3)
 
 
-class TestIdw:
-    def test_at_reference_point_returns_its_height(self) -> None:
+class TestKernel:
+    def test_at_reference_point_far_from_others_returns_its_height(self) -> None:
         points = [(0.0, 0.0, 1.0), (1.0, 0.0, 2.0), (0.0, 1.0, 3.0)]
 
-        assert idw_height(points, 1.0, 0.0, power=2.0) == 2.0
+        assert kernel_height(points, 1.0, 0.0, sigma=0.12) == pytest.approx(2.0)
 
     def test_midway_between_two_points_is_their_mean(self) -> None:
         points = [(0.0, 0.0, 1.0), (2.0, 0.0, 3.0)]
 
-        assert idw_height(points, 1.0, 0.0, power=2.0) == pytest.approx(2.0)
+        assert kernel_height(points, 1.0, 0.0, sigma=0.12) == pytest.approx(2.0)
 
-    def test_closer_point_weighs_more_and_power_matters(self) -> None:
+    def test_narrow_kernel_takes_nearest_point_far_away(self) -> None:
+        # Узел далеко от обеих точек, но заметно ближе к первой: узкое ядро
+        # отдаёт ему высоту ближайшей точки, широкое — смешивает.
         points = [(0.0, 0.0, 1.0), (3.0, 0.0, 3.0)]
 
-        p1 = idw_height(points, 1.0, 0.0, power=1.0)
-        p3 = idw_height(points, 1.0, 0.0, power=3.0)
+        narrow = kernel_height(points, 1.2, 2.0, sigma=0.12)
+        wide = kernel_height(points, 1.2, 2.0, sigma=1.0)
 
-        assert 1.0 < p3 < p1 < 2.0
+        assert narrow == pytest.approx(1.0, abs=1e-6)
+        assert 1.0 < wide < 2.0
 
     def test_within_min_max_of_points(self) -> None:
         rng = random.Random(7)
@@ -104,7 +107,8 @@ class TestIdw:
         heights = [p[2] for p in points]
 
         for _ in range(200):
-            z = idw_height(points, rng.uniform(-2, 2), rng.uniform(-2, 2), power=2.0)
+            z = kernel_height(points, rng.uniform(-2, 2), rng.uniform(-2, 2), sigma=0.12)
+            assert math.isfinite(z)
             assert min(heights) - 1e-12 <= z <= max(heights) + 1e-12
 
 
@@ -132,7 +136,7 @@ class TestBeamEndPoint:
 
 class TestBuildSurface:
     def test_grid_covers_top_section(self) -> None:
-        surface = build_surface(umb01(), prod_beams(), grid_size=18, power=2.0)
+        surface = build_surface(umb01(), prod_beams(), grid_size=18, sigma=0.12)
 
         assert surface is not None
         assert (surface.nx, surface.ny) == (18, 18)
@@ -145,20 +149,20 @@ class TestBuildSurface:
     def test_flat_points_give_flat_surface(self) -> None:
         # Сетка в пределах среднего сечения: стенки там вертикальные от дна,
         # «дно» нигде не выше 0 — поверхность ровная.
-        surface = build_surface(umb01(), all_beams(2.5), grid_size=18, power=2.0)
+        surface = build_surface(umb01(), all_beams(2.5), grid_size=18, sigma=0.12)
 
         assert surface is not None
         assert all(z == pytest.approx(2.5) for row in surface.z for z in row)
         assert surface.min == pytest.approx(2.5) and surface.max == pytest.approx(2.5)
 
     def test_no_reliable_beams_is_none(self) -> None:
-        assert build_surface(umb01(), all_beams(1.5, "NotUsed"), grid_size=18, power=2.0) is None
-        assert build_surface(umb01(), all_beams(1.5, "Disabled"), grid_size=18, power=2.0) is None
+        assert build_surface(umb01(), all_beams(1.5, "NotUsed"), grid_size=18, sigma=0.12) is None
+        assert build_surface(umb01(), all_beams(1.5, "Disabled"), grid_size=18, sigma=0.12) is None
 
     def test_beams_without_height_are_skipped(self) -> None:
         beams = [b.model_copy(update={"height": None}) for b in all_beams(1.5)]
 
-        assert build_surface(umb01(), beams, grid_size=18, power=2.0) is None
+        assert build_surface(umb01(), beams, grid_size=18, sigma=0.12) is None
 
     def test_catalog_geometry_is_none(self) -> None:
         geometry = umb01().model_copy(
@@ -171,14 +175,14 @@ class TestBuildSurface:
             }
         )
 
-        assert build_surface(geometry, prod_beams(), grid_size=18, power=2.0) is None
+        assert build_surface(geometry, prod_beams(), grid_size=18, sigma=0.12) is None
 
     def test_prod_frame_uses_only_reliable_beams(self) -> None:
         geometry = umb01()
         reliable = {"D3": 1.288, "D4": 1.599, "F3": 1.675, "F4": 1.765, "F5": 1.76,
                     "F6": 1.821, "F7": 1.799, "H3": 2.528}  # fmt: skip
 
-        surface = build_surface(geometry, prod_beams(), grid_size=18, power=2.0)
+        surface = build_surface(geometry, prod_beams(), grid_size=18, sigma=0.12)
 
         assert surface is not None
         dims = load_mbr().dimensions
@@ -187,7 +191,7 @@ class TestBuildSurface:
                 z = surface.z[j][i]
                 assert math.isfinite(z)
                 floor = floor_height(dims, x, y)
-                # IDW не выходит за min…max опорных; поднять может только «дно».
+                # Среднее не выходит за min…max опорных; поднять может только «дно».
                 assert z >= min(reliable.values()) - 0.01
                 assert z <= max(max(reliable.values()), floor) + 0.01
                 assert z >= floor - 1e-6
@@ -203,8 +207,8 @@ class TestBuildSurface:
             for b in beams
         ]
 
-        a = build_surface(umb01(), beams, grid_size=18, power=2.0)
-        b = build_surface(umb01(), spoiled, grid_size=18, power=2.0)
+        a = build_surface(umb01(), beams, grid_size=18, sigma=0.12)
+        b = build_surface(umb01(), spoiled, grid_size=18, sigma=0.12)
 
         assert a == b
 
@@ -215,7 +219,7 @@ class TestBuildSurface:
         ]
         dims = load_mbr().dimensions
 
-        surface = build_surface(umb01(), beams, grid_size=18, power=2.0)
+        surface = build_surface(umb01(), beams, grid_size=18, sigma=0.12)
 
         assert surface is not None
         for j, y in enumerate(surface.y):
@@ -224,9 +228,9 @@ class TestBuildSurface:
                 assert math.isfinite(z)
                 assert floor_height(dims, x, y) - 1e-6 <= z <= 3.4 + 1e-6
 
-    def test_power_changes_surface(self) -> None:
-        p1 = build_surface(umb01(), prod_beams(), grid_size=18, power=1.0)
-        p3 = build_surface(umb01(), prod_beams(), grid_size=18, power=3.0)
+    def test_sigma_changes_surface(self) -> None:
+        narrow = build_surface(umb01(), prod_beams(), grid_size=18, sigma=0.12)
+        wide = build_surface(umb01(), prod_beams(), grid_size=18, sigma=0.5)
 
-        assert p1 is not None and p3 is not None
-        assert p1.z != p3.z
+        assert narrow is not None and wide is not None
+        assert narrow.z != wide.z

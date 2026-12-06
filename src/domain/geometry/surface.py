@@ -1,8 +1,11 @@
-"""Поверхность руды по концам годных лучей (IDW, Shepard, 1968).
+"""Поверхность руды по концам годных лучей (ядерная регрессия Надарая — Ватсона, 1964).
 
-Метод — обратно взвешенные расстояния по горизонтали; снизу поверхность
-ограничена «дном» под узлом (высота, где стенки бункера доходят до узла),
-сверху — высотой бункера. Только стандартная библиотека (`math`).
+Высота узла — среднее высот опорных точек с гауссовыми весами по расстоянию
+по горизонтали. При узком ядре (σ около десятка сантиметров) вдали от лучей
+узел почти целиком берёт высоту ближайшего луча: крупные зоны с резкими
+границами. Снизу поверхность ограничена «дном» под узлом (высота, где стенки
+бункера доходят до узла), сверху — высотой бункера. Только стандартная
+библиотека (`math`).
 """
 
 import math
@@ -40,15 +43,18 @@ class Surface(pydantic.BaseModel):
     max: float
 
 
-def idw_height(points: Sequence[Vec3], x: float, y: float, power: float) -> float:
-    """Обратно взвешенная по горизонтали высота в узле (x, y)."""
+def kernel_height(points: Sequence[Vec3], x: float, y: float, sigma: float) -> float:
+    """Высота в узле (x, y): среднее высот точек с весами exp(−d² / 2σ²).
+
+    Квадраты расстояний отсчитываются от ближайшей точки: общий множитель
+    сокращается, а веса не обнуляются, даже если все точки далеко.
+    """
+    squared = [(px - x) ** 2 + (py - y) ** 2 for px, py, _ in points]
+    nearest = min(squared)
     weight_sum = 0.0
     value_sum = 0.0
-    for point_x, point_y, point_z in points:
-        distance = math.hypot(point_x - x, point_y - y)
-        if distance < SAME_POINT_M:
-            return point_z
-        weight = 1.0 / distance**power
+    for d2, (_, _, point_z) in zip(squared, points, strict=True):
+        weight = math.exp(-(d2 - nearest) / (2.0 * sigma * sigma))
         weight_sum += weight
         value_sum += weight * point_z
     return value_sum / weight_sum
@@ -126,7 +132,7 @@ def build_surface(
     beams: Sequence[BeamReading],
     *,
     grid_size: int,
-    power: float,
+    sigma: float,
 ) -> Surface | None:
     """Собрать поверхность по годным лучам; без опорных точек — None.
 
@@ -149,7 +155,7 @@ def build_surface(
         row: list[float] = []
         for x in xs:
             floor = floor_height(dims, x, y)
-            height = idw_height(points, x, y, power)
+            height = kernel_height(points, x, y, sigma)
             row.append(_clamp_height(height, floor, ceiling))
         rows.append(tuple(row))
 

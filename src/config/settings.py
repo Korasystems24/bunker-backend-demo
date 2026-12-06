@@ -54,10 +54,10 @@ class GeometrySettings(pydantic.BaseModel):
 
 
 class SurfaceSettings(pydantic.BaseModel):
-    """Параметры поверхности руды: размер сетки и степень IDW."""
+    """Параметры поверхности руды: размер сетки и ширина гауссова ядра σ, м."""
 
     grid_size: int = pydantic.Field(default=18, ge=2)
-    idw_power: float = pydantic.Field(default=3.0, gt=0)
+    sigma_m: float = pydantic.Field(default=0.12, gt=0)
 
 
 class LoggingSettings(pydantic.BaseModel):
