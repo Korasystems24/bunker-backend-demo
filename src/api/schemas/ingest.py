@@ -16,7 +16,10 @@ PositiveNumber = Annotated[float, pydantic.Field(gt=0, allow_inf_nan=False)]
 
 
 class MbrDimensionsIn(pydantic.BaseModel):
-    """Размеры сосуда в трёх сечениях: низ, середина, верх (метры)."""
+    """Сечения сосуда (низ, середина, верх) и высоты его частей (метры).
+
+    `*_height` — высоты нижней, средней и верхней частей, а не отметки сечений.
+    """
 
     model_config = pydantic.ConfigDict(extra="forbid")
 
@@ -31,9 +34,10 @@ class MbrDimensionsIn(pydantic.BaseModel):
     top_y: PositiveNumber
 
     @pydantic.model_validator(mode="after")
-    def heights_increase(self) -> Self:
-        if not self.bottom_height < self.middle_height < self.top_height:
-            raise ValueError("heights must strictly increase: bottom < middle < top")
+    def vessel_has_height(self) -> Self:
+        # Высоты частей, а не отметки: высота сосуда — их сумма.
+        if self.bottom_height + self.middle_height + self.top_height <= 0:
+            raise ValueError("vessel height (bottom + middle + top) must be > 0")
         return self
 
 

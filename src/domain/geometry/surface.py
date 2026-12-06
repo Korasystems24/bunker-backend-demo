@@ -84,9 +84,9 @@ def _dims(geometry: Geometry) -> MbrDimensions:
     )
 
 
-def _axis(top: float, size: int) -> tuple[float, ...]:
-    step = top / (size - 1)
-    return tuple(round(-top / 2 + index * step, DECIMALS) for index in range(size))
+def _axis(width: float, size: int) -> tuple[float, ...]:
+    step = width / (size - 1)
+    return tuple(round(-width / 2 + index * step, DECIMALS) for index in range(size))
 
 
 def _reference_points(
@@ -128,7 +128,11 @@ def build_surface(
     grid_size: int,
     power: float,
 ) -> Surface | None:
-    """Собрать поверхность по годным лучам; без опорных точек — None."""
+    """Собрать поверхность по годным лучам; без опорных точек — None.
+
+    Сетка лежит в пределах среднего сечения: по нему же считается объём руды,
+    расширение верхней части за его пределами в поверхность не входит.
+    """
     points = _reference_points(geometry, beams)
     if not points:
         return None
@@ -136,8 +140,8 @@ def build_surface(
     dims = _dims(geometry)
     shape = geometry.shape
     nx = ny = grid_size
-    xs = _axis(shape.top_x_m, nx)
-    ys = _axis(shape.top_y_m, ny)
+    xs = _axis(shape.middle_x_m, nx)
+    ys = _axis(shape.middle_y_m, ny)
     ceiling = shape.vessel_height_m
 
     rows: list[tuple[float, ...]] = []

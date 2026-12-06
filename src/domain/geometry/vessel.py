@@ -1,7 +1,5 @@
 """Сечение бункера и пересечение луча со стенками пустой ёмкости."""
 
-from itertools import pairwise
-
 from src.domain.geometry.mbr_geometry import MbrDimensions
 from src.domain.geometry.pose import Vec3
 
@@ -9,48 +7,62 @@ STEP_M = 0.01
 BISECTION_STEPS = 60
 
 
-def half_widths(dims: MbrDimensions, z: float) -> tuple[float, float]:
-    """Половины ширины сечения на высоте z: линейно между низом/серединой/верхом.
+def section_levels(dims: MbrDimensions) -> tuple[float, float, float]:
+    """Отметки над дном верха нижней части, верха средней и верха сосуда.
 
-    Ниже bottom_height — как у низа, выше top_height — как у верха (стенки
-    вертикальные).
+    Высоты в размерах — это высоты частей, а не отметки сечений: части стоят
+    друг на друге, поэтому отметки накапливаются.
     """
-    if z <= dims.bottom_height:
-        return dims.bottom_x / 2, dims.bottom_y / 2
-    if z >= dims.top_height:
+    z2 = dims.bottom_height
+    z3 = z2 + dims.middle_height
+    return z2, z3, z3 + dims.top_height
+
+
+def half_widths(dims: MbrDimensions, z: float) -> tuple[float, float]:
+    """Половины ширины сечения на высоте z (дно — z = 0).
+
+    В нижней части ширина линейно растёт от нижнего сечения к среднему, в
+    средней постоянна, в верхней линейно растёт к верхнему сечению. Ниже дна —
+    как на дне, выше сосуда — как верх (стенки вертикальные). Если нижней
+    части нет, дно — среднее сечение.
+    """
+    z2, z3, z4 = section_levels(dims)
+    if z2 > 0 and z < z2:
+        t = max(z, 0.0) / z2
+        return (
+            (dims.bottom_x + t * (dims.middle_x - dims.bottom_x)) / 2,
+            (dims.bottom_y + t * (dims.middle_y - dims.bottom_y)) / 2,
+        )
+    if z <= z3:
+        return dims.middle_x / 2, dims.middle_y / 2
+    if z >= z4:
         return dims.top_x / 2, dims.top_y / 2
-
-    sections = (
-        (dims.bottom_height, dims.bottom_x, dims.bottom_y),
-        (dims.middle_height, dims.middle_x, dims.middle_y),
-        (dims.top_height, dims.top_x, dims.top_y),
+    t = (z - z3) / (z4 - z3)
+    return (
+        (dims.middle_x + t * (dims.top_x - dims.middle_x)) / 2,
+        (dims.middle_y + t * (dims.top_y - dims.middle_y)) / 2,
     )
-    for (z0, x0, y0), (z1, x1, y1) in pairwise(sections):
-        if z0 <= z <= z1:
-            t = (z - z0) / (z1 - z0)
-            return (x0 + t * (x1 - x0)) / 2, (y0 + t * (y1 - y0)) / 2
-
-    raise ValueError(f"z={z} is not covered by vessel sections")
 
 
 def floor_height(dims: MbrDimensions, x: float, y: float) -> float:
-    """Наименьшая высота z >= bottom_height, где точка (x, y) помещается в сечение.
+    """Наименьшая высота z >= 0, где точка (x, y) помещается в сечение.
 
     Ширины не убывают с высотой, поэтому множество подходящих z — луч вверх:
-    если точка внутри нижнего сечения — bottom_height; если не помещается даже
-    на top_height — top_height; иначе граница ищется бисекцией.
+    если точка внутри сечения на дне — 0; если не помещается даже на верху
+    сосуда — его высота; иначе граница ищется бисекцией.
     """
 
     def fits(z: float) -> bool:
         half_x, half_y = half_widths(dims, z)
         return abs(x) <= half_x and abs(y) <= half_y
 
-    if fits(dims.bottom_height):
-        return dims.bottom_height
-    if not fits(dims.top_height):
-        return dims.top_height
+    top = section_levels(dims)[2]
+    if fits(0.0):
+        return 0.0
+    if not fits(top):
+        return top
 
-    low, high = dims.bottom_height, dims.top_height
+    low, high = 0.0, top
     for _ in range(BISECTION_STEPS):
         middle = (low + high) / 2
         if fits(middle):
@@ -61,9 +73,9 @@ def floor_height(dims: MbrDimensions, x: float, y: float) -> float:
 
 
 def is_inside(dims: MbrDimensions, point: Vec3, tol: float = 0.0) -> bool:
-    """Точка внутри стенок и не ниже дна; сверху не ограничена."""
+    """Точка внутри стенок и не ниже дна (z = 0); сверху не ограничена."""
     x, y, z = point
-    if z < dims.bottom_height - tol:
+    if z < -tol:
         return False
     half_x, half_y = half_widths(dims, z)
     return abs(x) <= half_x + tol and abs(y) <= half_y + tol

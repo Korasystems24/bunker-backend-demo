@@ -6,7 +6,7 @@ from typing import Final
 from src.domain.entities.geometry import Geometry, GeometryBeam, GeometrySensor, GeometryShape
 from src.domain.geometry.mbr_geometry import MbrGeometry
 from src.domain.geometry.pose import Vec3, beam_direction, sensor_axis
-from src.domain.geometry.vessel import beam_wall_point
+from src.domain.geometry.vessel import beam_wall_point, section_levels
 
 AXES: Final = "ABCDEFGH"
 POINT_DECIMALS: Final = 4
@@ -31,6 +31,7 @@ def geometry_from_mbr(
             "top_x_m": dims.top_x,
             "top_y_m": dims.top_y,
             "top_height_m": dims.top_height,
+            "vessel_height_m": section_levels(dims)[2],
         }
     )
 

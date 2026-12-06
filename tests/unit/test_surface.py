@@ -65,12 +65,12 @@ class TestFloorHeight:
     @pytest.mark.parametrize(
         ("x", "y", "expected"),
         [
+            # Сосуд: 0…1.4 м — 2.4 × 2.4, 1.4…3.4 м — расширение до 3.2 × 3.2.
             (0.0, 0.0, 0.0),  # центр — дно
-            (0.9, 1.2, 0.0),  # угол нижнего сечения 1.8 × 2.4
-            (1.2, 0.0, 1.4),  # |x| = 1.2 — середина 2.4 × 2.4 на 1.4 м
-            (1.4, 0.0, 1.7),  # 1.2 → 1.6 между 1.4 и 2.0 м: 1.4 + 0.5 · 0.6
-            (0.0, 1.3, 1.55),  # по y: 1.2 → 1.6 между 1.4 и 2.0 м
-            (1.6, 1.6, 2.0),  # угол верхнего сечения
+            (1.2, 1.2, 0.0),  # угол среднего сечения — на дне (нижней части нет)
+            (1.4, 0.0, 2.4),  # середина расширения
+            (0.0, 1.3, 1.9),  # четверть расширения по y
+            (1.6, 1.6, 3.4),  # угол верхнего сечения — верх сосуда
         ],
     )
     def test_floor_under_point(self, x: float, y: float, expected: float) -> None:
@@ -137,12 +137,14 @@ class TestBuildSurface:
         assert surface is not None
         assert (surface.nx, surface.ny) == (18, 18)
         assert len(surface.x) == 18 and len(surface.y) == 18
-        assert surface.x[0] == pytest.approx(-1.6) and surface.x[-1] == pytest.approx(1.6)
-        assert surface.y[0] == pytest.approx(-1.6) and surface.y[-1] == pytest.approx(1.6)
+        # Сетка — в пределах среднего сечения 2.4 × 2.4.
+        assert surface.x[0] == pytest.approx(-1.2) and surface.x[-1] == pytest.approx(1.2)
+        assert surface.y[0] == pytest.approx(-1.2) and surface.y[-1] == pytest.approx(1.2)
         assert len(surface.z) == 18 and all(len(row) == 18 for row in surface.z)
 
     def test_flat_points_give_flat_surface(self) -> None:
-        # 2.5 м — выше верхнего сечения (2.0), «дно» нигде не мешает.
+        # Сетка в пределах среднего сечения: стенки там вертикальные от дна,
+        # «дно» нигде не выше 0 — поверхность ровная.
         surface = build_surface(umb01(), all_beams(2.5), grid_size=18, power=2.0)
 
         assert surface is not None
