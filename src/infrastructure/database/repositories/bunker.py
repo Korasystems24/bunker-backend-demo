@@ -5,12 +5,13 @@
 online в выдаче — по last_seen_at; status/alerts ведёт SilenceMonitor.
 """
 
-from sqlalchemy import text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.domain.entities.bunker import Bunker
 from src.domain.entities.geometry import Geometry
+from src.domain.geometry.mbr_geometry import MbrGeometry
 from src.domain.ports.bunker_repository import BunkerRepository
 from src.domain.ports.catalog_provider import CatalogProvider
 from src.infrastructure.database.models.reference import BunkerModel, GeometryModel
@@ -78,3 +79,37 @@ class SqlBunkerRepository(BunkerRepository):
                     "beams": model.beams,
                 }
             )
+
+    async def get_mbr_geometry(self, bunker_id: str) -> MbrGeometry | None:
+        async with self._sessions() as session:
+            model = await session.get(GeometryModel, bunker_id)
+            if model is None or model.mbr is None:
+                return None
+            return MbrGeometry.model_validate(model.mbr)
+
+    async def save_mbr_geometry_in_session(
+        self,
+        session: AsyncSession,
+        bunker_id: str,
+        mbr: MbrGeometry,
+    ) -> bool:
+        # После ensure строка geometries для бункера точно существует.
+        await self.ensure_in_session(session, bunker_id)
+        current = await session.scalar(
+            select(GeometryModel.mbr)
+            .where(GeometryModel.bunker_id == bunker_id)
+            .with_for_update()
+        )
+        payload = mbr.model_dump(mode="json")
+        if current == payload:
+            return False
+        await session.execute(
+            update(GeometryModel)
+            .where(GeometryModel.bunker_id == bunker_id)
+            .values(
+                mbr=payload,
+                mbr_received_at=func.now(),
+                updated_at=func.now(),
+            )
+        )
+        return True

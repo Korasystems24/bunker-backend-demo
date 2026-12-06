@@ -10,6 +10,81 @@ from src.domain.value_objects.beam_status import BeamStatus
 
 BunkerId = Annotated[str, pydantic.Field(min_length=1, max_length=128)]
 FiniteMeasurement = Annotated[float, pydantic.Field(ge=0, allow_inf_nan=False)]
+FiniteNumber = Annotated[float, pydantic.Field(allow_inf_nan=False)]
+NonNegativeNumber = Annotated[float, pydantic.Field(ge=0, allow_inf_nan=False)]
+PositiveNumber = Annotated[float, pydantic.Field(gt=0, allow_inf_nan=False)]
+
+
+class MbrDimensionsIn(pydantic.BaseModel):
+    """Размеры сосуда в трёх сечениях: низ, середина, верх (метры)."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    bottom_height: NonNegativeNumber
+    middle_height: NonNegativeNumber
+    top_height: NonNegativeNumber
+    bottom_x: PositiveNumber
+    bottom_y: PositiveNumber
+    middle_x: PositiveNumber
+    middle_y: PositiveNumber
+    top_x: PositiveNumber
+    top_y: PositiveNumber
+
+    @pydantic.model_validator(mode="after")
+    def heights_increase(self) -> Self:
+        if not self.bottom_height < self.middle_height < self.top_height:
+            raise ValueError("heights must strictly increase: bottom < middle < top")
+        return self
+
+
+class MbrPointIn(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    x: FiniteNumber
+    y: FiniteNumber
+    z: FiniteNumber
+
+
+class MbrSensorIn(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    alfa: FiniteNumber
+    beta: FiniteNumber
+    gamma: FiniteNumber
+    srp: MbrPointIn
+
+
+class MbrBeamIn(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    index: int = pydantic.Field(ge=1, le=BEAM_COUNT)
+    alfa: FiniteNumber
+    beta: FiniteNumber
+    min_height: FiniteNumber
+
+
+class GeometryRequest(pydantic.BaseModel):
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    bunker_id: BunkerId
+    vessel_type: Literal["Rectangular"]
+    dimensions: MbrDimensionsIn
+    sensor: MbrSensorIn
+    beams: Annotated[
+        list[MbrBeamIn],
+        pydantic.Field(min_length=BEAM_COUNT, max_length=BEAM_COUNT),
+    ]
+
+    @pydantic.model_validator(mode="after")
+    def beam_indices_are_unique(self) -> Self:
+        indices = {beam.index for beam in self.beams}
+        if len(indices) != BEAM_COUNT:
+            raise ValueError("beam indices must be unique")
+        return self
+
+
+class GeometryAccepted(pydantic.BaseModel):
+    changed: bool
 
 
 class BeamIn(pydantic.BaseModel):

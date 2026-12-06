@@ -64,13 +64,14 @@ async def get_geometry(
     geometry = await container.query.get_geometry(bunker_id)
     payload = GeometryOut(
         bunker_id=geometry.bunker_id,
+        source=geometry.source,
         shape=geometry.shape.model_dump(mode="json"),
-        sensor=geometry.sensor.model_dump(mode="json"),
+        sensor=geometry.sensor.model_dump(mode="json", exclude_none=True),
         beams=[
-            GeometryBeamOut.model_validate(beam.model_dump(mode="json"))
+            GeometryBeamOut.model_validate(beam.model_dump(mode="json", exclude_none=True))
             for beam in geometry.beams
         ],
-    ).model_dump(mode="json")
+    ).model_dump(mode="json", exclude_none=True)
 
     body = json.dumps(payload, ensure_ascii=False, sort_keys=True)
     etag = f'"{hashlib.sha256(body.encode("utf-8")).hexdigest()}"'

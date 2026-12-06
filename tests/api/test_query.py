@@ -165,7 +165,7 @@ class TestGeometry:
         response = await client.get("/api/v1/bunkers/bunker-1/geometry")
 
         assert response.status_code == 200
-        assert response.json() == {"bunker_id": "bunker-1", **MINIMAL_GEOMETRY}
+        assert response.json() == {"bunker_id": "bunker-1", "source": "catalog", **MINIMAL_GEOMETRY}
         etag = response.headers["etag"]
         assert etag.startswith('"')
         assert "max-age=300" in response.headers["cache-control"]

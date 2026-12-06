@@ -245,6 +245,65 @@
         }
       }
     },
+    "/api/v1/geometry": {
+      "post": {
+        "tags": [
+          "ingest"
+        ],
+        "summary": "Post Geometry",
+        "operationId": "post_geometry_api_v1_geometry_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeometryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeometryAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bunkers": {
       "get": {
         "tags": [
@@ -934,6 +993,59 @@
         ],
         "title": "FatalErrorIn"
       },
+      "GeometryAccepted": {
+        "properties": {
+          "changed": {
+            "type": "boolean",
+            "title": "Changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changed"
+        ],
+        "title": "GeometryAccepted"
+      },
+      "GeometryRequest": {
+        "properties": {
+          "bunker_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Bunker Id"
+          },
+          "vessel_type": {
+            "type": "string",
+            "const": "Rectangular",
+            "title": "Vessel Type"
+          },
+          "dimensions": {
+            "$ref": "#/components/schemas/MbrDimensionsIn"
+          },
+          "sensor": {
+            "$ref": "#/components/schemas/MbrSensorIn"
+          },
+          "beams": {
+            "items": {
+              "$ref": "#/components/schemas/MbrBeamIn"
+            },
+            "type": "array",
+            "maxItems": 64,
+            "minItems": 64,
+            "title": "Beams"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bunker_id",
+          "vessel_type",
+          "dimensions",
+          "sensor",
+          "beams"
+        ],
+        "title": "GeometryRequest"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1156,6 +1268,153 @@
         ],
         "title": "LatestMeasurementOut",
         "description": "Детальное представление /latest: измерение вместе с 64 лучами."
+      },
+      "MbrBeamIn": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "maximum": 64.0,
+            "minimum": 1.0,
+            "title": "Index"
+          },
+          "alfa": {
+            "type": "number",
+            "title": "Alfa"
+          },
+          "beta": {
+            "type": "number",
+            "title": "Beta"
+          },
+          "min_height": {
+            "type": "number",
+            "title": "Min Height"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "index",
+          "alfa",
+          "beta",
+          "min_height"
+        ],
+        "title": "MbrBeamIn"
+      },
+      "MbrDimensionsIn": {
+        "properties": {
+          "bottom_height": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Bottom Height"
+          },
+          "middle_height": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Middle Height"
+          },
+          "top_height": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Top Height"
+          },
+          "bottom_x": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Bottom X"
+          },
+          "bottom_y": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Bottom Y"
+          },
+          "middle_x": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Middle X"
+          },
+          "middle_y": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Middle Y"
+          },
+          "top_x": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Top X"
+          },
+          "top_y": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Top Y"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bottom_height",
+          "middle_height",
+          "top_height",
+          "bottom_x",
+          "bottom_y",
+          "middle_x",
+          "middle_y",
+          "top_x",
+          "top_y"
+        ],
+        "title": "MbrDimensionsIn",
+        "description": "Размеры сосуда в трёх сечениях: низ, середина, верх (метры)."
+      },
+      "MbrPointIn": {
+        "properties": {
+          "x": {
+            "type": "number",
+            "title": "X"
+          },
+          "y": {
+            "type": "number",
+            "title": "Y"
+          },
+          "z": {
+            "type": "number",
+            "title": "Z"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "x",
+          "y",
+          "z"
+        ],
+        "title": "MbrPointIn"
+      },
+      "MbrSensorIn": {
+        "properties": {
+          "alfa": {
+            "type": "number",
+            "title": "Alfa"
+          },
+          "beta": {
+            "type": "number",
+            "title": "Beta"
+          },
+          "gamma": {
+            "type": "number",
+            "title": "Gamma"
+          },
+          "srp": {
+            "$ref": "#/components/schemas/MbrPointIn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "alfa",
+          "beta",
+          "gamma",
+          "srp"
+        ],
+        "title": "MbrSensorIn"
       },
       "MeasurementOut": {
         "properties": {

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from src.domain.entities.edge_event import EdgeEvent
 from src.domain.entities.health_snapshot import HealthSnapshot
 from src.domain.entities.telemetry_record import TelemetryRecord
+from src.domain.geometry.mbr_geometry import MbrGeometry
 from src.domain.ports.ingestion_uow import IngestionTransaction, IngestionUnitOfWork
 from src.infrastructure.database.repositories.bunker import SqlBunkerRepository
 from src.infrastructure.database.repositories.event import SqlEventRepository
@@ -34,12 +35,14 @@ class SqlIngestionTransaction(IngestionTransaction):
         measurements: SqlMeasurementRepository,
         events: SqlEventRepository,
         health: SqlHealthRepository,
+        bunkers: SqlBunkerRepository,
     ) -> None:
         self._session = session
         self._bunker_id = bunker_id
         self._measurements = measurements
         self._events = events
         self._health = health
+        self._bunkers = bunkers
 
     async def reserve_telemetry(self, event_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
         if not event_ids:
@@ -72,6 +75,13 @@ class SqlIngestionTransaction(IngestionTransaction):
             self._session,
             snapshot,
             bunker_id=self._bunker_id,
+        )
+
+    async def save_mbr_geometry(self, mbr: MbrGeometry) -> bool:
+        return await self._bunkers.save_mbr_geometry_in_session(
+            self._session,
+            self._bunker_id,
+            mbr,
         )
 
 
@@ -109,6 +119,7 @@ class SqlIngestionUnitOfWork(IngestionUnitOfWork):
                 measurements=self._measurements,
                 events=self._events,
                 health=self._health,
+                bunkers=self._bunkers,
             )
         if provisioned:
             self._known_bunkers.add(bunker_id)

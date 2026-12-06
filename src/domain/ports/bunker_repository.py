@@ -4,6 +4,7 @@ from typing import Protocol
 
 from src.domain.entities.bunker import Bunker
 from src.domain.entities.geometry import Geometry
+from src.domain.geometry.mbr_geometry import MbrGeometry
 
 
 class BunkerRepository(Protocol):
@@ -17,4 +18,8 @@ class BunkerRepository(Protocol):
 
     async def get_geometry(self, bunker_id: str) -> Geometry | None:
         """Геометрия из справочника."""
+        ...
+
+    async def get_mbr_geometry(self, bunker_id: str) -> MbrGeometry | None:
+        """Сырые настройки MBR бункера, если edgepc их уже прислал."""
         ...

@@ -59,6 +59,8 @@ def build_container(settings: Settings | None = None) -> Container:
         measurements=measurements,
         bunkers=bunkers,
         health=health,
+        catalog=catalog,
+        pose_correction_deg=settings.geometry.pose_correction_deg,
         edge_stale_after_sec=settings.api.edge_stale_after_sec,
         buildup_threshold_m=settings.buildup.deviation_threshold_m,
     )

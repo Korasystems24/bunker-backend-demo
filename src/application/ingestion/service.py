@@ -11,6 +11,7 @@ from src.domain.entities.health_snapshot import HealthSnapshot
 from src.domain.entities.measurement import Measurement
 from src.domain.entities.telemetry_packet import TelemetryPacket
 from src.domain.entities.telemetry_record import TelemetryRecord
+from src.domain.geometry.mbr_geometry import MbrGeometry
 from src.domain.ports.buildup_detector import BuildupDetector
 from src.domain.ports.ingestion_uow import IngestionUnitOfWork
 from src.domain.value_objects.save_stats import SaveStats
@@ -87,3 +88,10 @@ class IngestionService:
             )
         async with self._uow.transaction(bunker_id) as transaction:
             await transaction.save_health(snapshot)
+
+    async def ingest_geometry(self, bunker_id: str, mbr: MbrGeometry) -> bool:
+        async with self._uow.transaction(bunker_id) as transaction:
+            changed = await transaction.save_mbr_geometry(mbr)
+        if changed:
+            loguru.logger.info("Новая геометрия MBR: bunker_id={}", bunker_id)
+        return changed

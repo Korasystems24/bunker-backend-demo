@@ -56,6 +56,9 @@ class GeometrySensor(pydantic.BaseModel):
     z: float
     tilt_x_deg: float
     tilt_y_deg: float
+    alfa: float | None = None
+    beta: float | None = None
+    gamma: float | None = None
 
 
 class GeometryBeam(pydantic.BaseModel):
@@ -67,6 +70,10 @@ class GeometryBeam(pydantic.BaseModel):
     x: float
     y: float
     z: float
+    dir_x: float | None = None
+    dir_y: float | None = None
+    dir_z: float | None = None
+    min_height: float | None = None
 
 
 class Geometry(pydantic.BaseModel):
@@ -76,6 +83,7 @@ class Geometry(pydantic.BaseModel):
     shape: GeometryShape
     sensor: GeometrySensor
     beams: tuple[GeometryBeam, ...]
+    source: Literal["mbr", "catalog"] = "catalog"
 
 
 class GeometryAxis(pydantic.BaseModel):

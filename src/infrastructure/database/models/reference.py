@@ -35,6 +35,11 @@ class GeometryModel(Base):
     shape: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     sensor: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     beams: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False)
+    # Сырые настройки MBR как пришли от edgepc, без поправки позы.
+    mbr: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    mbr_received_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
     updated_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
     )

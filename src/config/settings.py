@@ -47,6 +47,12 @@ class CatalogSettings(pydantic.BaseModel):
     path: Path = Path("catalog/bunkers.json")
 
 
+class GeometrySettings(pydantic.BaseModel):
+    """Поправка позы датчика по bunker_id, градусы (0 = без поправки)."""
+
+    pose_correction_deg: dict[str, float] = pydantic.Field(default_factory=dict)
+
+
 class LoggingSettings(pydantic.BaseModel):
     level: str = "INFO"
     json_logs: bool = False
@@ -66,6 +72,7 @@ class Settings(pydantic_settings.BaseSettings):
     api: ApiSettings = pydantic.Field(default_factory=ApiSettings)
     buildup: BuildupSettings = pydantic.Field(default_factory=BuildupSettings)
     catalog: CatalogSettings = pydantic.Field(default_factory=CatalogSettings)
+    geometry: GeometrySettings = pydantic.Field(default_factory=GeometrySettings)
     logging: LoggingSettings = pydantic.Field(default_factory=LoggingSettings)
 
     @pydantic.model_validator(mode="after")

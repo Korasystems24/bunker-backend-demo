@@ -26,6 +26,9 @@ from src.logging_config import setup_logging
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     container: Container = app.state.container
+    for bunker_id, deg in container.settings.geometry.pose_correction_deg.items():
+        if deg != 0:
+            loguru.logger.warning("Поправка позы датчика: bunker_id={}, deg={}", bunker_id, deg)
     monitor_task = asyncio.create_task(container.silence.run(), name="silence-monitor")
     loguru.logger.info("Bunker backend запущен (v{})", __version__)
     try:

@@ -6,7 +6,7 @@
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 import pydantic
 
@@ -27,10 +27,15 @@ class GeometryBeamOut(pydantic.BaseModel):
     x: float
     y: float
     z: float
+    dir_x: float | None = None
+    dir_y: float | None = None
+    dir_z: float | None = None
+    min_height: float | None = None
 
 
 class GeometryOut(pydantic.BaseModel):
     bunker_id: str
+    source: Literal["mbr", "catalog"]
     shape: dict[str, Any]
     sensor: dict[str, Any]
     beams: list[GeometryBeamOut]

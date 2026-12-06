@@ -4,6 +4,7 @@ beams отдаются только в /latest, limit жёстко ограни�
 только из серверных бакетов stats (continuous aggregate measurements_hourly).
 """
 
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 
 from src.domain.entities.bunker import Bunker
@@ -15,7 +16,10 @@ from src.domain.exceptions import (
     MeasurementsNotFoundError,
     NoDataNotFoundError,
 )
+from src.domain.geometry.from_mbr import geometry_from_mbr
+from src.domain.geometry.pose import apply_pose_correction
 from src.domain.ports.bunker_repository import BunkerRepository
+from src.domain.ports.catalog_provider import CatalogProvider
 from src.domain.ports.health_repository import HealthRepository
 from src.domain.ports.measurement_repository import MeasurementRepository
 from src.domain.value_objects.beam_reading import BeamReading
@@ -39,6 +43,8 @@ class QueryService:
         measurements: MeasurementRepository,
         bunkers: BunkerRepository,
         health: HealthRepository,
+        catalog: CatalogProvider,
+        pose_correction_deg: Mapping[str, float],
         *,
         edge_stale_after_sec: int,
         buildup_threshold_m: float,
@@ -46,6 +52,8 @@ class QueryService:
         self._measurements = measurements
         self._bunkers = bunkers
         self._health = health
+        self._catalog = catalog
+        self._pose_correction_deg = pose_correction_deg
         self._edge_stale_after_sec = edge_stale_after_sec
         self._deviation_threshold_m = buildup_threshold_m
 
@@ -55,6 +63,13 @@ class QueryService:
         )
 
     async def get_geometry(self, bunker_id: str) -> Geometry:
+        mbr = await self._bunkers.get_mbr_geometry(bunker_id)
+        if mbr is not None:
+            return geometry_from_mbr(
+                bunker_id,
+                apply_pose_correction(mbr, self._pose_correction_deg.get(bunker_id, 0.0)),
+                self._catalog.geometry_for(bunker_id).shape,
+            )
         geometry = await self._bunkers.get_geometry(bunker_id)
         if geometry is None:
             raise BunkerNotFoundError()
