@@ -1,8 +1,9 @@
-"""Поверхность руды по концам годных лучей: гауссовы веса (Надарая — Ватсон), своя реализация.
+"""Поверхность руды по концам годных лучей, своя реализация.
 
-edge-agent, docs/plans/mbr-surface-rendering.md, шаг 6. Высота узла — среднее
-высот опорных точек с весами exp(−d² / 2σ²) по горизонтали; снизу ограничение
-«дном» под узлом (высота, где стенки бункера доходят до узла), сверху — высотой бункера.
+edge-agent, docs/plans/mbr-surface-rendering.md, шаг 6. Высоты — линейно по
+треугольникам Делоне между концами лучей, за краем — продолжение края, затем
+гауссово сглаживание σ; меньше трёх точек — гауссовы веса (Надарая — Ватсон).
+Снизу ограничение «дном» под узлом, сверху — высотой бункера.
 """
 
 import json
@@ -14,7 +15,12 @@ import pytest
 from src.domain.entities.geometry import Geometry, GeometryShape
 from src.domain.geometry.from_mbr import geometry_from_mbr
 from src.domain.geometry.mbr_geometry import MbrGeometry
-from src.domain.geometry.surface import beam_end_point, build_surface, kernel_height
+from src.domain.geometry.surface import (
+    beam_end_point,
+    build_surface,
+    grid_heights,
+    kernel_height,
+)
 from src.domain.geometry.vessel import floor_height
 from src.domain.value_objects.beam_reading import BeamReading
 
@@ -110,6 +116,37 @@ class TestKernel:
             z = kernel_height(points, rng.uniform(-2, 2), rng.uniform(-2, 2), sigma=0.12)
             assert math.isfinite(z)
             assert min(heights) - 1e-12 <= z <= max(heights) + 1e-12
+
+
+class TestGridHeights:
+    XS = (-1.0, -0.5, 0.0, 0.5, 1.0)
+
+    def test_linear_ramp_between_points_without_smoothing_steps(self) -> None:
+        # Два ряда точек: низкий у y = −1, высокий у y = 1. Между ними — скат, не ступень.
+        points = [(x, -1.0, 1.0) for x in (-1.0, 0.0, 1.0)] + [
+            (x, 1.0, 2.0) for x in (-1.0, 0.0, 1.0)
+        ]
+
+        rows = grid_heights(points, self.XS, self.XS, sigma=0.12)
+
+        middle = [row[2] for row in rows]
+        assert middle[2] == pytest.approx(1.5, abs=1e-6)
+        assert middle == sorted(middle)
+        assert middle[1] == pytest.approx(1.25, abs=0.05)
+
+    def test_two_points_fall_back_to_kernel(self) -> None:
+        points = [(0.0, 0.0, 1.0), (1.0, 0.0, 3.0)]
+
+        rows = grid_heights(points, self.XS, self.XS, sigma=0.12)
+
+        assert rows[2][2] == pytest.approx(kernel_height(points, 0.0, 0.0, 0.12))
+
+    def test_flat_points_stay_flat(self) -> None:
+        points = [(-1.0, -1.0, 2.0), (1.0, -1.0, 2.0), (0.0, 1.0, 2.0)]
+
+        rows = grid_heights(points, self.XS, self.XS, sigma=0.12)
+
+        assert all(z == pytest.approx(2.0) for row in rows for z in row)
 
 
 class TestBeamEndPoint:

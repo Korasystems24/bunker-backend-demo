@@ -1,11 +1,14 @@
-"""Поверхность руды по концам годных лучей (ядерная регрессия Надарая — Ватсона, 1964).
+"""Поверхность руды по концам годных лучей.
 
-Высота узла — среднее высот опорных точек с гауссовыми весами по расстоянию
-по горизонтали. При узком ядре (σ около десятка сантиметров) вдали от лучей
-узел почти целиком берёт высоту ближайшего луча: крупные зоны с резкими
-границами. Снизу поверхность ограничена «дном» под узлом (высота, где стенки
-бункера доходят до узла), сверху — высотой бункера. Только стандартная
-библиотека (`math`).
+- Высоты узлов — линейная интерполяция по треугольникам Делоне между концами лучей
+  (`tin.py`): между лучами ровные скаты, за краем области лучей поверхность
+  продолжается горизонтально к стенкам.
+- Затем лёгкое сглаживание по узлам гауссовым ядром ширины σ: изломы на рёбрах
+  треугольников сглаживаются.
+- Меньше трёх лучей или все на одной прямой — треугольников нет: высота узла —
+  среднее высот точек с гауссовыми весами (ядерная регрессия Надарая — Ватсона, 1964).
+- Снизу поверхность ограничена «дном» под узлом (высота, где стенки бункера доходят
+  до узла), сверху — высотой бункера. Только стандартная библиотека.
 """
 
 import math
@@ -17,6 +20,7 @@ from src.domain.beam_rules import HARD_UNRELIABLE_STATUSES
 from src.domain.entities.geometry import Geometry, GeometryBeam
 from src.domain.geometry.mbr_geometry import MbrDimensions
 from src.domain.geometry.pose import Vec3
+from src.domain.geometry.tin import Tin
 from src.domain.geometry.vessel import floor_height
 from src.domain.value_objects.beam_reading import BeamReading
 
@@ -58,6 +62,42 @@ def kernel_height(points: Sequence[Vec3], x: float, y: float, sigma: float) -> f
         weight_sum += weight
         value_sum += weight * point_z
     return value_sum / weight_sum
+
+
+def _smooth(
+    rows: Sequence[Sequence[float]], xs: Sequence[float], ys: Sequence[float], sigma: float
+) -> list[list[float]]:
+    """Гауссово сглаживание сетки: узел — взвешенное среднее узлов в радиусе 3σ."""
+    reach = 3.0 * sigma
+    smoothed: list[list[float]] = []
+    for y in ys:
+        row: list[float] = []
+        for x in xs:
+            weight_sum = 0.0
+            value_sum = 0.0
+            for j, ny in enumerate(ys):
+                if abs(ny - y) > reach:
+                    continue
+                for i, nx in enumerate(xs):
+                    if abs(nx - x) > reach:
+                        continue
+                    weight = math.exp(-((nx - x) ** 2 + (ny - y) ** 2) / (2.0 * sigma * sigma))
+                    weight_sum += weight
+                    value_sum += weight * rows[j][i]
+            row.append(value_sum / weight_sum)
+        smoothed.append(row)
+    return smoothed
+
+
+def grid_heights(
+    points: Sequence[Vec3], xs: Sequence[float], ys: Sequence[float], sigma: float
+) -> list[list[float]]:
+    """Высоты узлов сетки z[j][i] в (xs[i], ys[j]) до ограничения «дном» и высотой бункера."""
+    tin = Tin.build(points)
+    if tin is None:
+        return [[kernel_height(points, x, y, sigma) for x in xs] for y in ys]
+    raw = [[tin.height(x, y) for x in xs] for y in ys]
+    return _smooth(raw, xs, ys, sigma) if sigma > 0 else raw
 
 
 def beam_end_point(geometry: Geometry, beam: GeometryBeam, height: float) -> Vec3 | None:
@@ -150,14 +190,14 @@ def build_surface(
     ys = _axis(shape.middle_y_m, ny)
     ceiling = shape.vessel_height_m
 
-    rows: list[tuple[float, ...]] = []
-    for y in ys:
-        row: list[float] = []
-        for x in xs:
-            floor = floor_height(dims, x, y)
-            height = kernel_height(points, x, y, sigma)
-            row.append(_clamp_height(height, floor, ceiling))
-        rows.append(tuple(row))
+    heights = grid_heights(points, xs, ys, sigma)
+    rows = tuple(
+        tuple(
+            _clamp_height(heights[j][i], floor_height(dims, x, y), ceiling)
+            for i, x in enumerate(xs)
+        )
+        for j, y in enumerate(ys)
+    )
 
     flat = [z for row in rows for z in row]
     return Surface(
@@ -165,7 +205,7 @@ def build_surface(
         ny=ny,
         x=xs,
         y=ys,
-        z=tuple(rows),
+        z=rows,
         min=min(flat),
         max=max(flat),
     )

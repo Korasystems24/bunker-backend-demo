@@ -54,7 +54,7 @@ class GeometrySettings(pydantic.BaseModel):
 
 
 class SurfaceSettings(pydantic.BaseModel):
-    """Параметры поверхности руды: размер сетки и ширина гауссова ядра σ, м."""
+    """Параметры поверхности руды: размер сетки и ширина гауссова сглаживания σ, м."""
 
     grid_size: int = pydantic.Field(default=18, ge=2)
     sigma_m: float = pydantic.Field(default=0.12, gt=0)
