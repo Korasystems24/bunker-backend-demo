@@ -20,6 +20,7 @@ dev = [
     "asgi-lifespan>=2.1.0",
     "basedpyright>=1.29.0",
     "httpx>=0.28.1",
+    "import-linter>=2.17",
     "pytest>=8.4.0",
     "pytest-asyncio>=1.0.0",
     "ruff>=0.16.4",
@@ -74,3 +75,47 @@ reportMissingTypeStubs = false
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+
+# Границы слоёв (edge-agent, docs/architecture/ARCHITECTURE.md §5, ADR 0001).
+# Исключения Э-Б1, Э-Б2 — ARCHITECTURE.md §7; убирать по одному, новых не добавлять.
+[tool.importlinter]
+root_package = "src"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Слои backend"
+type = "layers"
+containers = ["src"]
+layers = [
+    "main : bootstrap",
+    "api",
+    "application | infrastructure",
+    "config : logging_config",
+    "domain",
+]
+exhaustive = true
+ignore_imports = [
+    "src.api.deps -> src.bootstrap",  # Э-Б1
+]
+
+[[tool.importlinter.contracts]]
+name = "api не знает про БД и настройки"
+type = "forbidden"
+source_modules = ["src.api"]
+forbidden_modules = ["src.infrastructure", "src.config", "sqlalchemy"]
+ignore_imports = [
+    "src.api.deps -> src.bootstrap",  # Э-Б1
+    "src.api.ops -> sqlalchemy",      # Э-Б2
+]
+
+[[tool.importlinter.contracts]]
+name = "application без настроек и фреймворков"
+type = "forbidden"
+source_modules = ["src.application"]
+forbidden_modules = ["src.config", "sqlalchemy", "fastapi", "httpx"]
+
+[[tool.importlinter.contracts]]
+name = "domain чистый"
+type = "forbidden"
+source_modules = ["src.domain"]
+forbidden_modules = ["sqlalchemy", "fastapi", "httpx", "pydantic_settings"]
