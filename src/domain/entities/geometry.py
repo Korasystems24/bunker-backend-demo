@@ -81,6 +81,8 @@ class Geometry(pydantic.BaseModel):
     sensor: GeometrySensor
     beams: tuple[GeometryBeam, ...]
     source: Literal["mbr", "catalog"] = "catalog"
+    # Причина, по которой геометрия признана недостоверной; None — проблемы нет.
+    problem: str | None = None
 
 
 class GeometryAxis(pydantic.BaseModel):

@@ -1,4 +1,4 @@
-"""POST-ручки приёма данных от edge: /telemetry, /events, /health, /geometry.
+"""POST-ручки приёма данных от edge: /telemetry, /events, /health, /geometry[/problem].
 
 Семантика ответов по контракту: 200 — успех (включая полный дубль),
 401/403 — Bearer-токен, 422 — ошибка валидации (batch отклоняется целиком).
@@ -16,6 +16,7 @@ from src.api.mappers.ingest import (
 from src.api.schemas.ingest import (
     EventsRequest,
     GeometryAccepted,
+    GeometryProblemRequest,
     GeometryRequest,
     HealthAccepted,
     HealthRequest,
@@ -67,5 +68,16 @@ async def post_geometry(payload: GeometryRequest, container: ContainerDep) -> Ge
     changed = await container.ingestion.ingest_geometry(
         payload.bunker_id,
         geometry_request_to_domain(payload),
+    )
+    return GeometryAccepted(changed=changed)
+
+
+@router.post("/geometry/problem")
+async def post_geometry_problem(
+    payload: GeometryProblemRequest, container: ContainerDep
+) -> GeometryAccepted:
+    changed = await container.ingestion.ingest_geometry_problem(
+        payload.bunker_id,
+        payload.reason,
     )
     return GeometryAccepted(changed=changed)

@@ -27,6 +27,10 @@ class IngestionTransaction(Protocol):
     async def save_mbr_geometry(self, mbr: MbrGeometry) -> bool:
         ...
 
+    async def save_geometry_problem(self, reason: str) -> bool:
+        """Пометить геометрию недостоверной; False — та же причина уже стоит."""
+        ...
+
 
 class IngestionUnitOfWork(Protocol):
     def transaction(

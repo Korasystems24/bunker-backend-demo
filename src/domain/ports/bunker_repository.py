@@ -25,6 +25,12 @@ class BunkerRepository(Protocol):
         """Сырые настройки MBR бункера, если edgepc их уже прислал."""
         ...
 
-    async def get_mbr_received_at(self, bunker_id: str) -> datetime | None:
-        """Время получения геометрии от edgepc; None, если её ещё не было."""
+    async def get_geometry_timestamps(
+        self, bunker_id: str
+    ) -> tuple[datetime | None, datetime | None]:
+        """Время получения геометрии и время последней смены признака проблемы."""
+        ...
+
+    async def get_geometry_problem(self, bunker_id: str) -> str | None:
+        """Текущая причина недостоверной геометрии; None — проблемы нет."""
         ...

@@ -40,6 +40,11 @@ class GeometryModel(Base):
     mbr_received_at: Mapped[datetime | None] = mapped_column(
         sa.DateTime(timezone=True), nullable=True
     )
+    # Причина, по которой геометрия признана недостоверной; NULL — проблемы нет.
+    mbr_problem: Mapped[str | None] = mapped_column(sa.Text, nullable=True)
+    mbr_problem_at: Mapped[datetime | None] = mapped_column(
+        sa.DateTime(timezone=True), nullable=True
+    )
     updated_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
     )

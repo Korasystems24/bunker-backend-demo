@@ -84,6 +84,13 @@ class SqlIngestionTransaction(IngestionTransaction):
             mbr,
         )
 
+    async def save_geometry_problem(self, reason: str) -> bool:
+        return await self._bunkers.save_geometry_problem_in_session(
+            self._session,
+            self._bunker_id,
+            reason,
+        )
+
 
 class SqlIngestionUnitOfWork(IngestionUnitOfWork):
     def __init__(

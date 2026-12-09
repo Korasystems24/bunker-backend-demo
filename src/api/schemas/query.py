@@ -6,7 +6,7 @@
 """
 
 from datetime import datetime
-from typing import Any, Literal
+from typing import Any, Literal, Self
 
 import pydantic
 
@@ -18,6 +18,9 @@ class BunkerOut(pydantic.BaseModel):
     # Идентификатор геометрии ('geom-bunker-1'); выводится из id,
     # потому что в БД геометрия ключуется самим бункером.
     geometry_id: str
+    # 'ok' — есть принятая геометрия; 'catalog' — используется справочная;
+    # 'problem' — геометрия помечена недостоверной.
+    geometry_status: Literal["ok", "catalog", "problem"]
 
 
 class GeometryBeamOut(pydantic.BaseModel):
@@ -39,6 +42,8 @@ class GeometryOut(pydantic.BaseModel):
     shape: dict[str, Any]
     sensor: dict[str, Any]
     beams: list[GeometryBeamOut]
+    # Причина, по которой геометрия признана недостоверной; None — проблемы нет.
+    problem: str | None = None
 
 
 class BeamReadingOut(pydantic.BaseModel):
@@ -76,7 +81,8 @@ class LatestMeasurementOut(MeasurementOut):
 
     beams: list[BeamReadingOut]
     surface: SurfaceOut | None = None
-    # Время получения геометрии в ISO-8601 UTC; None — геометрия из каталога.
+    # Время последнего изменения геометрии в ISO-8601 UTC;
+    # None — геометрия из каталога и проблем с ней не было.
     geometry_version: str | None = None
 
 
@@ -144,8 +150,26 @@ class GeometryChangedOut(pydantic.BaseModel):
     beams_changed: int
 
 
+class GeometryUnsupportedOut(pydantic.BaseModel):
+    reason: str
+    had_geometry: bool
+
+
+_EVENT_PAYLOADS: dict[str, type[GeometryChangedOut] | type[GeometryUnsupportedOut]] = {
+    "geometry_changed": GeometryChangedOut,
+    "geometry_unsupported": GeometryUnsupportedOut,
+}
+
+
 class BunkerEventOut(pydantic.BaseModel):
     id: int
     ts: datetime
-    type: Literal["geometry_changed"]
-    payload: GeometryChangedOut
+    type: Literal["geometry_changed", "geometry_unsupported"]
+    payload: GeometryChangedOut | GeometryUnsupportedOut
+
+    @pydantic.model_validator(mode="after")
+    def payload_matches_type(self) -> Self:
+        expected = _EVENT_PAYLOADS[self.type]
+        if type(self.payload) is not expected:
+            raise ValueError(f"{self.type} expects {expected.__name__}")
+        return self

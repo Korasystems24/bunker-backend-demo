@@ -27,13 +27,24 @@ _INSERT_GEOMETRY_EVENT = text("""
     VALUES (:bunker_id, 'geometry_changed', CAST(:payload AS jsonb))
 """)
 
+_INSERT_GEOMETRY_UNSUPPORTED_EVENT = text("""
+    INSERT INTO bunker_events (bunker_id, type, payload)
+    VALUES (:bunker_id, 'geometry_unsupported', CAST(:payload AS jsonb))
+""")
+
 _LIST_BUNKERS = text("""
     SELECT b.id,
            b.name,
            (n.last_seen_at IS NOT NULL
-            AND n.last_seen_at >= now() - make_interval(secs => :stale)) AS online
+            AND n.last_seen_at >= now() - make_interval(secs => :stale)) AS online,
+           CASE
+               WHEN g.mbr_problem IS NOT NULL THEN 'problem'
+               WHEN g.mbr IS NULL THEN 'catalog'
+               ELSE 'ok'
+           END AS geometry_status
     FROM bunkers b
     LEFT JOIN edge_nodes n ON n.bunker_id = b.id
+    LEFT JOIN geometries g ON g.bunker_id = b.id
     ORDER BY b.id
 """)
 
@@ -73,7 +84,15 @@ class SqlBunkerRepository(BunkerRepository):
     async def list_bunkers(self, *, stale_after_seconds: int) -> list[Bunker]:
         async with self._sessions() as session:
             rows = await session.execute(_LIST_BUNKERS, {"stale": stale_after_seconds})
-            return [Bunker(id=r.id, name=r.name, online=bool(r.online)) for r in rows]
+            return [
+                Bunker(
+                    id=r.id,
+                    name=r.name,
+                    online=bool(r.online),
+                    geometry_status=r.geometry_status,
+                )
+                for r in rows
+            ]
 
     async def get_geometry(self, bunker_id: str) -> Geometry | None:
         async with self._sessions() as session:
@@ -96,12 +115,21 @@ class SqlBunkerRepository(BunkerRepository):
                 return None
             return MbrGeometry.model_validate(model.mbr)
 
-    async def get_mbr_received_at(self, bunker_id: str) -> datetime | None:
+    async def get_geometry_timestamps(
+        self, bunker_id: str
+    ) -> tuple[datetime | None, datetime | None]:
+        async with self._sessions() as session:
+            model = await session.get(GeometryModel, bunker_id)
+            if model is None:
+                return None, None
+            return model.mbr_received_at, model.mbr_problem_at
+
+    async def get_geometry_problem(self, bunker_id: str) -> str | None:
         async with self._sessions() as session:
             model = await session.get(GeometryModel, bunker_id)
             if model is None:
                 return None
-            return model.mbr_received_at
+            return model.mbr_problem
 
     async def save_mbr_geometry_in_session(
         self,
@@ -111,13 +139,27 @@ class SqlBunkerRepository(BunkerRepository):
     ) -> bool:
         # После ensure строка geometries для бункера точно существует.
         await self.ensure_in_session(session, bunker_id)
-        current = await session.scalar(
-            select(GeometryModel.mbr)
-            .where(GeometryModel.bunker_id == bunker_id)
-            .with_for_update()
-        )
+        current, problem = (
+            await session.execute(
+                select(GeometryModel.mbr, GeometryModel.mbr_problem)
+                .where(GeometryModel.bunker_id == bunker_id)
+                .with_for_update()
+            )
+        ).one()
         payload = mbr.model_dump(mode="json")
         if current == payload:
+            # Геометрия та же, но признак проблемы ещё висит — снимаем его:
+            # достоверность изменилась, значит версия геометрии тоже.
+            if problem is not None:
+                await session.execute(
+                    update(GeometryModel)
+                    .where(GeometryModel.bunker_id == bunker_id)
+                    .values(
+                        mbr_problem=None,
+                        mbr_problem_at=func.now(),
+                        updated_at=func.now(),
+                    )
+                )
             return False
         if current is not None:
             diff = geometry_diff(MbrGeometry.model_validate(current), mbr)
@@ -125,12 +167,52 @@ class SqlBunkerRepository(BunkerRepository):
                 _INSERT_GEOMETRY_EVENT,
                 {"bunker_id": bunker_id, "payload": json.dumps(diff)},
             )
+        statement = update(GeometryModel).where(GeometryModel.bunker_id == bunker_id)
+        if problem is None:
+            statement = statement.values(
+                mbr=payload,
+                mbr_received_at=func.now(),
+                updated_at=func.now(),
+            )
+        else:
+            statement = statement.values(
+                mbr=payload,
+                mbr_received_at=func.now(),
+                mbr_problem=None,
+                mbr_problem_at=func.now(),
+                updated_at=func.now(),
+            )
+        await session.execute(statement)
+        return True
+
+    async def save_geometry_problem_in_session(
+        self,
+        session: AsyncSession,
+        bunker_id: str,
+        reason: str,
+    ) -> bool:
+        # После ensure строка geometries для бункера точно существует.
+        await self.ensure_in_session(session, bunker_id)
+        current, problem = (
+            await session.execute(
+                select(GeometryModel.mbr, GeometryModel.mbr_problem)
+                .where(GeometryModel.bunker_id == bunker_id)
+                .with_for_update()
+            )
+        ).one()
+        if problem == reason:
+            return False
+        payload = {"reason": reason, "had_geometry": current is not None}
+        await session.execute(
+            _INSERT_GEOMETRY_UNSUPPORTED_EVENT,
+            {"bunker_id": bunker_id, "payload": json.dumps(payload)},
+        )
         await session.execute(
             update(GeometryModel)
             .where(GeometryModel.bunker_id == bunker_id)
             .values(
-                mbr=payload,
-                mbr_received_at=func.now(),
+                mbr_problem=reason,
+                mbr_problem_at=func.now(),
                 updated_at=func.now(),
             )
         )

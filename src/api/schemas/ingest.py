@@ -87,6 +87,15 @@ class GeometryRequest(pydantic.BaseModel):
         return self
 
 
+class GeometryProblemRequest(pydantic.BaseModel):
+    """Сообщение edge, что геометрию бункера принять не удалось."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    bunker_id: BunkerId
+    reason: Annotated[str, pydantic.Field(min_length=1, max_length=500)]
+
+
 class GeometryAccepted(pydantic.BaseModel):
     changed: bool
 

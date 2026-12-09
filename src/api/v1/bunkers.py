@@ -57,7 +57,13 @@ async def list_bunkers(container: ContainerDep) -> list[BunkerOut]:
     # geometry_id выводится из id бункера ('geom-bunker-1'):
     # в БД геометрия ключуется самим бункером.
     return [
-        BunkerOut(id=b.id, name=b.name, online=b.online, geometry_id=f"geom-{b.id}")
+        BunkerOut(
+            id=b.id,
+            name=b.name,
+            online=b.online,
+            geometry_id=f"geom-{b.id}",
+            geometry_status=b.geometry_status,
+        )
         for b in bunkers
     ]
 
@@ -78,6 +84,7 @@ async def get_geometry(
             GeometryBeamOut.model_validate(beam.model_dump(mode="json", exclude_none=True))
             for beam in geometry.beams
         ],
+        problem=geometry.problem,
     ).model_dump(mode="json", exclude_none=True)
 
     body = json.dumps(payload, ensure_ascii=False, sort_keys=True)

@@ -140,12 +140,14 @@ class TestBunkers:
                 "name": "Бункер №1",
                 "online": True,
                 "geometry_id": "geom-bunker-1",
+                "geometry_status": "catalog",
             },
             {
                 "id": "bunker-2",
                 "name": "Бункер №2",
                 "online": False,
                 "geometry_id": "geom-bunker-2",
+                "geometry_status": "catalog",
             },
         ]
 

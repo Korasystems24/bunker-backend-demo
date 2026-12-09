@@ -304,6 +304,65 @@
         }
       }
     },
+    "/api/v1/geometry/problem": {
+      "post": {
+        "tags": [
+          "ingest"
+        ],
+        "summary": "Post Geometry Problem",
+        "operationId": "post_geometry_problem_api_v1_geometry_problem_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GeometryProblemRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeometryAccepted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bunkers": {
       "get": {
         "tags": [
@@ -861,11 +920,22 @@
           },
           "type": {
             "type": "string",
-            "const": "geometry_changed",
+            "enum": [
+              "geometry_changed",
+              "geometry_unsupported"
+            ],
             "title": "Type"
           },
           "payload": {
-            "$ref": "#/components/schemas/GeometryChangedOut"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GeometryChangedOut"
+              },
+              {
+                "$ref": "#/components/schemas/GeometryUnsupportedOut"
+              }
+            ],
+            "title": "Payload"
           }
         },
         "type": "object",
@@ -894,6 +964,15 @@
           "geometry_id": {
             "type": "string",
             "title": "Geometry Id"
+          },
+          "geometry_status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "catalog",
+              "problem"
+            ],
+            "title": "Geometry Status"
           }
         },
         "type": "object",
@@ -901,7 +980,8 @@
           "id",
           "name",
           "online",
-          "geometry_id"
+          "geometry_id",
+          "geometry_status"
         ],
         "title": "BunkerOut"
       },
@@ -1152,6 +1232,30 @@
         ],
         "title": "GeometryFieldChangeOut"
       },
+      "GeometryProblemRequest": {
+        "properties": {
+          "bunker_id": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Bunker Id"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "bunker_id",
+          "reason"
+        ],
+        "title": "GeometryProblemRequest",
+        "description": "Сообщение edge, что геометрию бункера принять не удалось."
+      },
       "GeometryRequest": {
         "properties": {
           "bunker_id": {
@@ -1191,6 +1295,24 @@
           "beams"
         ],
         "title": "GeometryRequest"
+      },
+      "GeometryUnsupportedOut": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "had_geometry": {
+            "type": "boolean",
+            "title": "Had Geometry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "had_geometry"
+        ],
+        "title": "GeometryUnsupportedOut"
       },
       "HTTPValidationError": {
         "properties": {

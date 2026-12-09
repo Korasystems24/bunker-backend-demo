@@ -95,3 +95,10 @@ class IngestionService:
         if changed:
             loguru.logger.info("Новая геометрия MBR: bunker_id={}", bunker_id)
         return changed
+
+    async def ingest_geometry_problem(self, bunker_id: str, reason: str) -> bool:
+        async with self._uow.transaction(bunker_id) as transaction:
+            changed = await transaction.save_geometry_problem(reason)
+        if changed:
+            loguru.logger.info("Геометрия помечена недостоверной: bunker_id={}", bunker_id)
+        return changed

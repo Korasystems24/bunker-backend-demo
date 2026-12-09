@@ -72,27 +72,31 @@ class QueryService:
         )
 
     async def get_geometry(self, bunker_id: str) -> Geometry:
+        problem = await self._bunkers.get_geometry_problem(bunker_id)
         mbr = await self._bunkers.get_mbr_geometry(bunker_id)
         if mbr is not None:
-            return geometry_from_mbr(
+            geometry = geometry_from_mbr(
                 bunker_id,
                 apply_pose_correction(mbr, self._pose_correction_deg.get(bunker_id, 0.0)),
                 self._catalog.geometry_for(bunker_id).shape,
             )
+            return geometry.model_copy(update={"problem": problem})
         geometry = await self._bunkers.get_geometry(bunker_id)
         if geometry is None:
             raise BunkerNotFoundError()
-        return geometry
+        return geometry.model_copy(update={"problem": problem})
 
     async def get_geometry_version(self, bunker_id: str) -> str | None:
-        """Версия геометрии — время её получения в ISO-8601 UTC.
+        """Версия геометрии — самое позднее из времени её получения
+        и времени последней смены признака проблемы, в ISO-8601 UTC.
 
         None, если геометрия ещё не приходила и используется каталожная.
         """
-        received_at = await self._bunkers.get_mbr_received_at(bunker_id)
-        if received_at is None:
+        received_at, problem_at = await self._bunkers.get_geometry_timestamps(bunker_id)
+        timestamps = [stamp for stamp in (received_at, problem_at) if stamp is not None]
+        if not timestamps:
             return None
-        return received_at.astimezone(UTC).isoformat()
+        return max(timestamps).astimezone(UTC).isoformat()
 
     async def get_surface(
         self, bunker_id: str, beams: Sequence[BeamReading]
