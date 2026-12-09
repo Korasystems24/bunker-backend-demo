@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse, Response
 from src.api.deps import ContainerDep
 from src.api.schemas.query import (
     BeamReadingOut,
+    BunkerEventOut,
     BunkerOut,
     GeometryBeamOut,
     GeometryOut,
@@ -20,6 +21,7 @@ from src.api.schemas.query import (
     SurfaceOut,
 )
 from src.application.query.service import MAX_PAGE_LIMIT
+from src.domain.entities.bunker_event import BunkerEvent
 from src.domain.entities.measurement import Measurement
 from src.domain.exceptions import DomainError
 
@@ -43,6 +45,10 @@ def _measurement_out(measurement: Measurement) -> MeasurementOut:
         volume=measurement.volume,
         mass=measurement.mass,
     )
+
+
+def _bunker_event_out(event: BunkerEvent) -> BunkerEventOut:
+    return BunkerEventOut.model_validate(event.model_dump())
 
 
 @router.get("")
@@ -103,6 +109,17 @@ async def get_latest_measurement(bunker_id: str, container: ContainerDep) -> Lat
         surface=None if surface is None else SurfaceOut(**surface.model_dump()),
         geometry_version=geometry_version,
     )
+
+
+@router.get("/{bunker_id}/events")
+async def list_bunker_events(
+    bunker_id: str,
+    container: ContainerDep,
+    limit: Annotated[int, fastapi.Query(ge=1, le=200)] = 50,
+) -> list[BunkerEventOut]:
+    """Журнал событий бункера, новые сверху."""
+    events = await container.query.list_events(bunker_id, limit=limit)
+    return [_bunker_event_out(event) for event in events]
 
 
 @router.get("/{bunker_id}/measurements")

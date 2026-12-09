@@ -131,3 +131,21 @@ class EdgePcOut(pydantic.BaseModel):
 
 class EdgeHealthOut(pydantic.BaseModel):
     edge_pcs: list[EdgePcOut]
+
+
+class GeometryFieldChangeOut(pydantic.BaseModel):
+    field: str
+    old: float | str
+    new: float | str
+
+
+class GeometryChangedOut(pydantic.BaseModel):
+    changes: list[GeometryFieldChangeOut]
+    beams_changed: int
+
+
+class BunkerEventOut(pydantic.BaseModel):
+    id: int
+    ts: datetime
+    type: Literal["geometry_changed"]
+    payload: GeometryChangedOut

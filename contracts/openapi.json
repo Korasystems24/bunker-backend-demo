@@ -427,6 +427,65 @@
         }
       }
     },
+    "/api/v1/bunkers/{bunker_id}/events": {
+      "get": {
+        "tags": [
+          "query"
+        ],
+        "summary": "List Bunker Events",
+        "description": "Журнал событий бункера, новые сверху.",
+        "operationId": "list_bunker_events_api_v1_bunkers__bunker_id__events_get",
+        "parameters": [
+          {
+            "name": "bunker_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Bunker Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BunkerEventOut"
+                  },
+                  "title": "Response List Bunker Events Api V1 Bunkers  Bunker Id  Events Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/bunkers/{bunker_id}/measurements": {
       "get": {
         "tags": [
@@ -789,6 +848,35 @@
         ],
         "title": "BuildupOut"
       },
+      "BunkerEventOut": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ts"
+          },
+          "type": {
+            "type": "string",
+            "const": "geometry_changed",
+            "title": "Type"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/GeometryChangedOut"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ts",
+          "type",
+          "payload"
+        ],
+        "title": "BunkerEventOut"
+      },
       "BunkerOut": {
         "properties": {
           "id": {
@@ -1005,6 +1093,64 @@
           "changed"
         ],
         "title": "GeometryAccepted"
+      },
+      "GeometryChangedOut": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/GeometryFieldChangeOut"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "beams_changed": {
+            "type": "integer",
+            "title": "Beams Changed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changes",
+          "beams_changed"
+        ],
+        "title": "GeometryChangedOut"
+      },
+      "GeometryFieldChangeOut": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Old"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "New"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "old",
+          "new"
+        ],
+        "title": "GeometryFieldChangeOut"
       },
       "GeometryRequest": {
         "properties": {

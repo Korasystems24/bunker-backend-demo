@@ -42,7 +42,7 @@ async def fresh_bunkers(app: FastAPI) -> AsyncIterator[None]:
         await conn.execute(
             text(
                 "TRUNCATE measurements, beam_readings, buildup_zones, edge_events, "
-                "ingest_ledger, edge_nodes, alerts, geometries, bunkers CASCADE"
+                "ingest_ledger, edge_nodes, alerts, bunker_events, geometries, bunkers CASCADE"
             )
         )
     yield
@@ -248,7 +248,7 @@ async def corrected_client() -> AsyncIterator[tuple[FastAPI, AsyncClient]]:
             await conn.execute(
                 text(
                     "TRUNCATE measurements, beam_readings, buildup_zones, edge_events, "
-                    "ingest_ledger, edge_nodes, alerts, geometries, bunkers CASCADE"
+                    "ingest_ledger, edge_nodes, alerts, bunker_events, geometries, bunkers CASCADE"
                 )
             )
         yield application, ac

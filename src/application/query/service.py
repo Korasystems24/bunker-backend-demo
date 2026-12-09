@@ -8,6 +8,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 
 from src.domain.entities.bunker import Bunker
+from src.domain.entities.bunker_event import BunkerEvent
 from src.domain.entities.edge_node_state import EdgeNodeState
 from src.domain.entities.geometry import Geometry
 from src.domain.entities.measurement import Measurement
@@ -19,6 +20,7 @@ from src.domain.exceptions import (
 from src.domain.geometry.from_mbr import geometry_from_mbr
 from src.domain.geometry.pose import apply_pose_correction
 from src.domain.geometry.surface import Surface, build_surface
+from src.domain.ports.bunker_event_repository import BunkerEventRepository
 from src.domain.ports.bunker_repository import BunkerRepository
 from src.domain.ports.catalog_provider import CatalogProvider
 from src.domain.ports.health_repository import HealthRepository
@@ -43,6 +45,7 @@ class QueryService:
         self,
         measurements: MeasurementRepository,
         bunkers: BunkerRepository,
+        events: BunkerEventRepository,
         health: HealthRepository,
         catalog: CatalogProvider,
         pose_correction_deg: Mapping[str, float],
@@ -54,6 +57,7 @@ class QueryService:
     ) -> None:
         self._measurements = measurements
         self._bunkers = bunkers
+        self._events = events
         self._health = health
         self._catalog = catalog
         self._pose_correction_deg = pose_correction_deg
@@ -158,6 +162,11 @@ class QueryService:
         if snapshot is None:
             raise NoDataNotFoundError()
         return snapshot
+
+    async def list_events(self, bunker_id: str, *, limit: int) -> list[BunkerEvent]:
+        """Журнал событий бункера, новые сверху."""
+        await self._ensure_bunker(bunker_id)
+        return await self._events.list_events(bunker_id, limit=limit)
 
     @property
     def buildup_threshold_m(self) -> float:

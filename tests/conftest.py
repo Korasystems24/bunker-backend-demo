@@ -49,7 +49,7 @@ async def clean_database(app: FastAPI) -> AsyncIterator[None]:
         await conn.execute(
             text(
                 "TRUNCATE measurements, beam_readings, buildup_zones, "
-                "edge_events, ingest_ledger, edge_nodes, alerts"
+                "edge_events, ingest_ledger, edge_nodes, alerts, bunker_events"
             )
         )
         await conn.execute(

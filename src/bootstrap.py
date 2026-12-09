@@ -13,6 +13,7 @@ from src.infrastructure.catalog import JsonCatalogProvider
 from src.infrastructure.database.engine import create_engine, create_sessionmaker
 from src.infrastructure.database.ingestion_uow import SqlIngestionUnitOfWork
 from src.infrastructure.database.repositories.bunker import SqlBunkerRepository
+from src.infrastructure.database.repositories.bunker_event import SqlBunkerEventRepository
 from src.infrastructure.database.repositories.event import SqlEventRepository
 from src.infrastructure.database.repositories.health import SqlHealthRepository
 from src.infrastructure.database.repositories.measurement import (
@@ -40,6 +41,7 @@ def build_container(settings: Settings | None = None) -> Container:
     bunkers = SqlBunkerRepository(sessions, catalog)
     measurements = SqlMeasurementRepository(sessions)
     events = SqlEventRepository(sessions)
+    bunker_events = SqlBunkerEventRepository(sessions)
     detector = RadialSlopeDeviationDetector(
         outer_position_threshold=settings.buildup.outer_position_threshold,
         deviation_threshold_m=settings.buildup.deviation_threshold_m,
@@ -58,6 +60,7 @@ def build_container(settings: Settings | None = None) -> Container:
     query = QueryService(
         measurements=measurements,
         bunkers=bunkers,
+        events=bunker_events,
         health=health,
         catalog=catalog,
         pose_correction_deg=settings.geometry.pose_correction_deg,

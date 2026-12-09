@@ -5,6 +5,7 @@
 online в выдаче — по last_seen_at; status/alerts ведёт SilenceMonitor.
 """
 
+import json
 from datetime import datetime
 
 from sqlalchemy import func, select, text, update
@@ -13,12 +14,18 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from src.domain.entities.bunker import Bunker
 from src.domain.entities.geometry import Geometry
+from src.domain.geometry.geometry_diff import geometry_diff
 from src.domain.geometry.mbr_geometry import MbrGeometry
 from src.domain.ports.bunker_repository import BunkerRepository
 from src.domain.ports.catalog_provider import CatalogProvider
 from src.infrastructure.database.models.reference import BunkerModel, GeometryModel
 
 _EXISTS = text("SELECT EXISTS (SELECT 1 FROM bunkers WHERE id = :id)")
+
+_INSERT_GEOMETRY_EVENT = text("""
+    INSERT INTO bunker_events (bunker_id, type, payload)
+    VALUES (:bunker_id, 'geometry_changed', CAST(:payload AS jsonb))
+""")
 
 _LIST_BUNKERS = text("""
     SELECT b.id,
@@ -112,6 +119,12 @@ class SqlBunkerRepository(BunkerRepository):
         payload = mbr.model_dump(mode="json")
         if current == payload:
             return False
+        if current is not None:
+            diff = geometry_diff(MbrGeometry.model_validate(current), mbr)
+            await session.execute(
+                _INSERT_GEOMETRY_EVENT,
+                {"bunker_id": bunker_id, "payload": json.dumps(diff)},
+            )
         await session.execute(
             update(GeometryModel)
             .where(GeometryModel.bunker_id == bunker_id)
