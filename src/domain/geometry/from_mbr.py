@@ -3,14 +3,54 @@
 import math
 from typing import Final
 
-from src.domain.entities.geometry import Geometry, GeometryBeam, GeometrySensor, GeometryShape
-from src.domain.geometry.mbr_geometry import MbrDimensions, MbrGeometry
+from src.domain.entities.geometry import (
+    Geometry,
+    GeometryBeam,
+    GeometryRoundShape,
+    GeometrySensor,
+    GeometryShape,
+    GeometryStarShape,
+)
+from src.domain.geometry.mbr_geometry import (
+    MbrDimensions,
+    MbrGeometry,
+    MbrRoundDimensions,
+    MbrStarDimensions,
+)
 from src.domain.geometry.pose import Vec3, beam_direction, sensor_axis
 from src.domain.geometry.vessel import beam_wall_point, section_levels
 
 AXES: Final = "ABCDEFGH"
 POINT_DECIMALS: Final = 4
 DIRECTION_DECIMALS: Final = 9
+
+
+def _cone_volume(height: float, radius_bottom: float, radius_top: float) -> float:
+    """Объём усечённого конуса по радиусам оснований и высоте."""
+    return (
+        math.pi
+        * height
+        * (radius_bottom**2 + radius_bottom * radius_top + radius_top**2)
+        / 3
+    )
+
+
+def _round_full_volume(dims: MbrRoundDimensions) -> float:
+    """Полная ёмкость круглого сосуда по его частям."""
+    bottom_radius = dims.bottom_diameter / 2
+    middle_radius = dims.middle_diameter / 2
+    top_radius = dims.top_diameter / 2
+    return (
+        _cone_volume(dims.bottom_height, bottom_radius, middle_radius)
+        + math.pi * middle_radius**2 * dims.middle_height
+        + _cone_volume(dims.top_height, middle_radius, top_radius)
+    )
+
+
+def _star_full_volume(dims: MbrStarDimensions) -> float:
+    """Полная ёмкость сосуда формы «звезда» по его размерам."""
+    radius = dims.diameter / 2
+    return (dims.diameter**2 - math.pi * radius**2) * dims.height
 
 
 def geometry_from_mbr(
@@ -20,22 +60,41 @@ def geometry_from_mbr(
 ) -> Geometry:
     """Геометрия с размерами и позой из MBR; остальное — из шаблона."""
     dims = mbr.dimensions
-    if not isinstance(dims, MbrDimensions):
-        raise ValueError("rectangular dimensions are required for this vessel")
-    shape = template_shape.model_copy(
-        update={
-            "bottom_x_m": dims.bottom_x,
-            "bottom_y_m": dims.bottom_y,
-            "bottom_height_m": dims.bottom_height,
-            "middle_x_m": dims.middle_x,
-            "middle_y_m": dims.middle_y,
-            "middle_height_m": dims.middle_height,
-            "top_x_m": dims.top_x,
-            "top_y_m": dims.top_y,
-            "top_height_m": dims.top_height,
-            "vessel_height_m": section_levels(dims)[2],
-        }
-    )
+    shape: GeometryShape | GeometryRoundShape | GeometryStarShape
+    if isinstance(dims, MbrDimensions):
+        shape = template_shape.model_copy(
+            update={
+                "bottom_x_m": dims.bottom_x,
+                "bottom_y_m": dims.bottom_y,
+                "bottom_height_m": dims.bottom_height,
+                "middle_x_m": dims.middle_x,
+                "middle_y_m": dims.middle_y,
+                "middle_height_m": dims.middle_height,
+                "top_x_m": dims.top_x,
+                "top_y_m": dims.top_y,
+                "top_height_m": dims.top_height,
+                "vessel_height_m": section_levels(dims)[2],
+            }
+        )
+    elif isinstance(dims, MbrRoundDimensions):
+        shape = GeometryRoundShape(
+            type="tiered_round",
+            bottom_diameter_m=dims.bottom_diameter,
+            bottom_height_m=dims.bottom_height,
+            middle_diameter_m=dims.middle_diameter,
+            middle_height_m=dims.middle_height,
+            top_diameter_m=dims.top_diameter,
+            top_height_m=dims.top_height,
+            vessel_height_m=section_levels(dims)[2],
+            full_volume_m3=_round_full_volume(dims),
+        )
+    else:
+        shape = GeometryStarShape(
+            type="star",
+            diameter_m=dims.diameter,
+            vessel_height_m=dims.height,
+            full_volume_m3=_star_full_volume(dims),
+        )
 
     srp = mbr.sensor.srp
     axis = sensor_axis(mbr.sensor)

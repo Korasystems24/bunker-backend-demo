@@ -1,13 +1,19 @@
 """Сечение бункера и пересечение луча со стенками пустой ёмкости."""
 
-from src.domain.geometry.mbr_geometry import MbrDimensions
+from src.domain.geometry.mbr_geometry import (
+    MbrDimensions,
+    MbrRoundDimensions,
+    MbrStarDimensions,
+)
 from src.domain.geometry.pose import Vec3
+
+VesselDimensions = MbrDimensions | MbrRoundDimensions | MbrStarDimensions
 
 STEP_M = 0.01
 BISECTION_STEPS = 60
 
 
-def section_levels(dims: MbrDimensions) -> tuple[float, float, float]:
+def section_levels(dims: MbrDimensions | MbrRoundDimensions) -> tuple[float, float, float]:
     """Отметки над дном верха нижней части, верха средней и верха сосуда.
 
     Высоты в размерах — это высоты частей, а не отметки сечений: части стоят
@@ -44,8 +50,67 @@ def half_widths(dims: MbrDimensions, z: float) -> tuple[float, float]:
     )
 
 
-def floor_height(dims: MbrDimensions, x: float, y: float) -> float:
-    """Наименьшая высота z >= 0, где точка (x, y) помещается в сечение.
+def section_radius(dims: MbrRoundDimensions, z: float) -> float:
+    """Радиус круглого сечения на высоте z (дно — z = 0).
+
+    В нижней части радиус линейно меняется от нижнего сечения к среднему, в
+    средней постоянен, в верхней линейно меняется к верхнему сечению. Ниже дна —
+    как на дне, выше сосуда — как верх (стенки вертикальные). Если нижней части
+    нет, дно — среднее сечение.
+    """
+    z2, z3, z4 = section_levels(dims)
+    if z2 > 0 and z < z2:
+        t = max(z, 0.0) / z2
+        return (dims.bottom_diameter + t * (dims.middle_diameter - dims.bottom_diameter)) / 2
+    if z <= z3:
+        return dims.middle_diameter / 2
+    if z >= z4:
+        return dims.top_diameter / 2
+    t = (z - z3) / (z4 - z3)
+    return (dims.middle_diameter + t * (dims.top_diameter - dims.middle_diameter)) / 2
+
+
+def star_contains(dims: MbrStarDimensions, x: float, y: float) -> bool:
+    """Точка (x, y) внутри контура «звезды» в плане."""
+    radius = dims.diameter / 2
+    if abs(x) > radius or abs(y) > radius:
+        return False
+    limit = radius * radius
+    return all(
+        (x - center_x) ** 2 + (y - center_y) ** 2 >= limit
+        for center_x in (-radius, radius)
+        for center_y in (-radius, radius)
+    )
+
+
+def vessel_height(dims: VesselDimensions) -> float:
+    """Высота сосуда: сумма высот частей либо высота «звезды»."""
+    if isinstance(dims, MbrStarDimensions):
+        return dims.height
+    return section_levels(dims)[2]
+
+
+def _rect_fits(dims: MbrDimensions, x: float, y: float, z: float, tol: float) -> bool:
+    half_x, half_y = half_widths(dims, z)
+    return abs(x) <= half_x + tol and abs(y) <= half_y + tol
+
+
+def _round_fits(dims: MbrRoundDimensions, x: float, y: float, z: float, tol: float) -> bool:
+    radius = section_radius(dims, z) + tol
+    return x * x + y * y <= radius * radius
+
+
+def _section_fits(dims: VesselDimensions, x: float, y: float, z: float, tol: float) -> bool:
+    """Точка (x, y) помещается в сечение сосуда на высоте z."""
+    if isinstance(dims, MbrDimensions):
+        return _rect_fits(dims, x, y, z, tol)
+    if isinstance(dims, MbrRoundDimensions):
+        return _round_fits(dims, x, y, z, tol)
+    return star_contains(dims, x, y)
+
+
+def _rect_floor_height(dims: MbrDimensions, x: float, y: float) -> float:
+    """Наименьшая высота z >= 0 для прямоугольного сосуда.
 
     Ширины не убывают с высотой, поэтому множество подходящих z — луч вверх:
     если точка внутри сечения на дне — 0; если не помещается даже на верху
@@ -72,17 +137,51 @@ def floor_height(dims: MbrDimensions, x: float, y: float) -> float:
     return high
 
 
-def is_inside(dims: MbrDimensions, point: Vec3, tol: float = 0.0) -> bool:
+def _round_floor_height(dims: MbrRoundDimensions, x: float, y: float) -> float:
+    """Наименьшая высота z >= 0 для круглого сосуда.
+
+    Верхняя часть может сужаться, поэтому ищем высоту только в нижней и средней
+    частях: не поместилась нигде до верха средней — высота сосуда.
+    """
+
+    def fits(z: float) -> bool:
+        return _round_fits(dims, x, y, z, 0.0)
+
+    top = section_levels(dims)[1]
+    if fits(0.0):
+        return 0.0
+    if not fits(top):
+        return vessel_height(dims)
+
+    low, high = 0.0, top
+    for _ in range(BISECTION_STEPS):
+        middle = (low + high) / 2
+        if fits(middle):
+            high = middle
+        else:
+            low = middle
+    return high
+
+
+def floor_height(dims: VesselDimensions, x: float, y: float) -> float:
+    """Наименьшая высота z >= 0, где точка (x, y) помещается в сечение."""
+    if isinstance(dims, MbrDimensions):
+        return _rect_floor_height(dims, x, y)
+    if isinstance(dims, MbrRoundDimensions):
+        return _round_floor_height(dims, x, y)
+    return 0.0 if star_contains(dims, x, y) else dims.height
+
+
+def is_inside(dims: VesselDimensions, point: Vec3, tol: float = 0.0) -> bool:
     """Точка внутри стенок и не ниже дна (z = 0); сверху не ограничена."""
     x, y, z = point
     if z < -tol:
         return False
-    half_x, half_y = half_widths(dims, z)
-    return abs(x) <= half_x + tol and abs(y) <= half_y + tol
+    return _section_fits(dims, x, y, z, tol)
 
 
 def beam_wall_point(
-    dims: MbrDimensions,
+    dims: VesselDimensions,
     origin: Vec3,
     direction: Vec3,
     max_length: float = 20.0,

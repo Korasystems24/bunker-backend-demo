@@ -1,6 +1,6 @@
 """Типизированная геометрия бункера и шаблон её размещения."""
 
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 import pydantic
 
@@ -37,6 +37,43 @@ class GeometryShape(pydantic.BaseModel):
         if value % 90 != 0:
             raise ValueError("rotation_deg must be a multiple of 90")
         return value
+
+
+class GeometryRoundShape(pydantic.BaseModel):
+    """Модель сосуда ("tiered_round"): круглый в плане бункер из трёх
+    частей, стоящих друг на друге от дна: нижняя (от нижнего сечения к
+    среднему), средняя (постоянное среднее сечение) и верхняя (от среднего
+    сечения к верхнему). `*_height_m` — высоты этих частей, а не отметки
+    сечений. Выше верхней части стенки вертикальные до vessel_height_m.
+    `full_volume_m3` — справочная ёмкость сосуда, backend её не использует
+    для расчёта объёма руды (это `measurement.volume`)."""
+
+    model_config = pydantic.ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["tiered_round"]
+    bottom_diameter_m: float = pydantic.Field(gt=0)
+    bottom_height_m: float = pydantic.Field(ge=0)
+    middle_diameter_m: float = pydantic.Field(gt=0)
+    middle_height_m: float = pydantic.Field(ge=0)
+    top_diameter_m: float = pydantic.Field(gt=0)
+    top_height_m: float = pydantic.Field(ge=0)
+    vessel_height_m: float = pydantic.Field(gt=0)
+    full_volume_m3: float = pydantic.Field(gt=0)
+
+
+class GeometryStarShape(pydantic.BaseModel):
+    """Модель сосуда ("star"): плоское дно и вертикальные стенки, образующие
+    в плане четырёхлучевую звезду между ограничивающими цилиндрами.
+    `diameter_m` — диаметр этих цилиндров, `vessel_height_m` — высота сосуда.
+    `full_volume_m3` — справочная ёмкость сосуда, backend её не использует
+    для расчёта объёма руды (это `measurement.volume`)."""
+
+    model_config = pydantic.ConfigDict(frozen=True, extra="forbid")
+
+    type: Literal["star"]
+    diameter_m: float = pydantic.Field(gt=0)
+    vessel_height_m: float = pydantic.Field(gt=0)
+    full_volume_m3: float = pydantic.Field(gt=0)
 
 
 class GeometrySensor(pydantic.BaseModel):
@@ -77,7 +114,10 @@ class Geometry(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(frozen=True)
 
     bunker_id: str
-    shape: GeometryShape
+    shape: Annotated[
+        GeometryShape | GeometryRoundShape | GeometryStarShape,
+        pydantic.Field(discriminator="type"),
+    ]
     sensor: GeometrySensor
     beams: tuple[GeometryBeam, ...]
     source: Literal["mbr", "catalog"] = "catalog"

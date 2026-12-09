@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from src.domain.entities.bunker import Bunker
 from src.domain.entities.bunker_event import BunkerEvent
 from src.domain.entities.edge_node_state import EdgeNodeState
-from src.domain.entities.geometry import Geometry
+from src.domain.entities.geometry import Geometry, GeometryShape
 from src.domain.entities.measurement import Measurement
 from src.domain.exceptions import (
     BunkerNotFoundError,
@@ -75,10 +75,13 @@ class QueryService:
         problem = await self._bunkers.get_geometry_problem(bunker_id)
         mbr = await self._bunkers.get_mbr_geometry(bunker_id)
         if mbr is not None and mbr.vessel_type == "Rectangular":
+            template_shape = self._catalog.geometry_for(bunker_id).shape
+            if not isinstance(template_shape, GeometryShape):
+                raise ValueError("catalog shape must be tiered_rect")
             geometry = geometry_from_mbr(
                 bunker_id,
                 apply_pose_correction(mbr, self._pose_correction_deg.get(bunker_id, 0.0)),
-                self._catalog.geometry_for(bunker_id).shape,
+                template_shape,
             )
             return geometry.model_copy(update={"problem": problem})
         if mbr is not None and problem is None:

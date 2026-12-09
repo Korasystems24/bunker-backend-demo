@@ -17,7 +17,7 @@ from collections.abc import Sequence
 import pydantic
 
 from src.domain.beam_rules import HARD_UNRELIABLE_STATUSES
-from src.domain.entities.geometry import Geometry, GeometryBeam
+from src.domain.entities.geometry import Geometry, GeometryBeam, GeometryShape
 from src.domain.geometry.mbr_geometry import MbrDimensions
 from src.domain.geometry.pose import Vec3
 from src.domain.geometry.tin import Tin
@@ -115,8 +115,10 @@ def beam_end_point(geometry: Geometry, beam: GeometryBeam, height: float) -> Vec
     )
 
 
-def _dims(geometry: Geometry) -> MbrDimensions:
+def _dims(geometry: Geometry) -> MbrDimensions | None:
     shape = geometry.shape
+    if not isinstance(shape, GeometryShape):
+        return None
     return MbrDimensions(
         bottom_height=shape.bottom_height_m,
         middle_height=shape.middle_height_m,
@@ -176,15 +178,21 @@ def build_surface(
 ) -> Surface | None:
     """Собрать поверхность по годным лучам; без опорных точек — None.
 
+    Строится только для прямоугольной формы ("tiered_rect"); для остальных — None.
     Сетка лежит в пределах среднего сечения: по нему же считается объём руды,
     расширение верхней части за его пределами в поверхность не входит.
     """
+    shape = geometry.shape
+    if not isinstance(shape, GeometryShape):
+        return None
+
     points = _reference_points(geometry, beams)
     if not points:
         return None
 
     dims = _dims(geometry)
-    shape = geometry.shape
+    if dims is None:
+        return None
     nx = ny = grid_size
     xs = _axis(shape.middle_x_m, nx)
     ys = _axis(shape.middle_y_m, ny)
