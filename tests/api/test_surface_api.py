@@ -50,6 +50,7 @@ async def test_surface_with_mbr_geometry(client: AsyncClient, app: FastAPI) -> N
     assert response.status_code == 200
     surface = response.json()["surface"]
     assert surface is not None
+    assert surface["grid"] == "rect"
     assert (surface["nx"], surface["ny"]) == (18, 18)
     assert len(surface["x"]) == 18 and len(surface["y"]) == 18
     assert len(surface["z"]) == 18 and all(len(row) == 18 for row in surface["z"])
@@ -61,6 +62,20 @@ async def test_surface_with_mbr_geometry(client: AsyncClient, app: FastAPI) -> N
 
 
 async def test_surface_null_without_mbr_geometry(client: AsyncClient, app: FastAPI) -> None:
+    await post_telemetry(client, app)
+
+    response = await client.get(LATEST_URL)
+
+    assert response.status_code == 200
+    assert response.json()["surface"] is None
+
+
+async def test_round_surface_hidden_until_3d(client: AsyncClient, app: FastAPI) -> None:
+    """Круг: /geometry — каталог («пока не отображается в 3D»), поверхности в API нет (шаг 7)."""
+    response = await client.post(
+        "/api/v1/geometry", json=load_fixture("geometry-mbr-round.json"), headers=auth_headers(app)
+    )
+    assert response.status_code in (200, 201, 202)
     await post_telemetry(client, app)
 
     response = await client.get(LATEST_URL)

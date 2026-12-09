@@ -1551,12 +1551,27 @@
           "surface": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SurfaceOut"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SurfaceOut"
+                  },
+                  {
+                    "$ref": "#/components/schemas/PolarSurfaceOut"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "grid",
+                  "mapping": {
+                    "polar": "#/components/schemas/PolarSurfaceOut",
+                    "rect": "#/components/schemas/SurfaceOut"
+                  }
+                }
               },
               {
                 "type": "null"
               }
-            ]
+            ],
+            "title": "Surface"
           },
           "geometry_version": {
             "anyOf": [
@@ -1927,6 +1942,68 @@
         ],
         "title": "PacketQuarantinedIn"
       },
+      "PolarSurfaceOut": {
+        "properties": {
+          "grid": {
+            "type": "string",
+            "const": "polar",
+            "title": "Grid",
+            "default": "polar"
+          },
+          "n_angle": {
+            "type": "integer",
+            "title": "N Angle"
+          },
+          "n_ring": {
+            "type": "integer",
+            "title": "N Ring"
+          },
+          "angle_deg": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Angle Deg"
+          },
+          "radius_m": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "title": "Radius M"
+          },
+          "z": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "title": "Z"
+          },
+          "min": {
+            "type": "number",
+            "title": "Min"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "n_angle",
+          "n_ring",
+          "angle_deg",
+          "radius_m",
+          "z",
+          "min",
+          "max"
+        ],
+        "title": "PolarSurfaceOut",
+        "description": "Полярная сетка поверхности руды: z[j][i] — высота в узле кольца j, угла i."
+      },
       "RadarDownIn": {
         "properties": {
           "reason": {
@@ -2081,6 +2158,12 @@
       },
       "SurfaceOut": {
         "properties": {
+          "grid": {
+            "type": "string",
+            "const": "rect",
+            "title": "Grid",
+            "default": "rect"
+          },
           "nx": {
             "type": "integer",
             "title": "Nx"

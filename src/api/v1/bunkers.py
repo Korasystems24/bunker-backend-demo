@@ -18,6 +18,7 @@ from src.api.schemas.query import (
     LatestMeasurementOut,
     MeasurementOut,
     MeasurementsPageOut,
+    PolarSurfaceOut,
     SurfaceOut,
 )
 from src.application.query.service import MAX_PAGE_LIMIT
@@ -107,13 +108,19 @@ async def get_latest_measurement(bunker_id: str, container: ContainerDep) -> Lat
     measurement, beams = await container.query.get_latest_measurement(bunker_id)
     surface = await container.query.get_surface(bunker_id, beams)
     geometry_version = await container.query.get_geometry_version(bunker_id)
+    surface_out: SurfaceOut | PolarSurfaceOut | None = None
+    if surface is not None:
+        if surface.grid == "polar":
+            surface_out = PolarSurfaceOut(**surface.model_dump())
+        else:
+            surface_out = SurfaceOut(**surface.model_dump())
     return LatestMeasurementOut(
         **_measurement_out(measurement).model_dump(),
         beams=[
             BeamReadingOut(beam_name=b.beam_name, height=b.height, status=b.status)
             for b in beams
         ],
-        surface=None if surface is None else SurfaceOut(**surface.model_dump()),
+        surface=surface_out,
         geometry_version=geometry_version,
     )
 

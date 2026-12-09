@@ -19,7 +19,7 @@ from src.domain.exceptions import (
 )
 from src.domain.geometry.from_mbr import geometry_from_mbr
 from src.domain.geometry.pose import apply_pose_correction
-from src.domain.geometry.surface import Surface, build_surface
+from src.domain.geometry.surface import PolarSurface, Surface, build_surface
 from src.domain.ports.bunker_event_repository import BunkerEventRepository
 from src.domain.ports.bunker_repository import BunkerRepository
 from src.domain.ports.catalog_provider import CatalogProvider
@@ -105,7 +105,7 @@ class QueryService:
 
     async def get_surface(
         self, bunker_id: str, beams: Sequence[BeamReading]
-    ) -> Surface | None:
+    ) -> Surface | PolarSurface | None:
         """Поверхность руды по лучам кадра; только для геометрии из MBR."""
         geometry = await self.get_geometry(bunker_id)
         if geometry.source != "mbr":

@@ -6,7 +6,7 @@
 """
 
 from datetime import datetime
-from typing import Any, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 import pydantic
 
@@ -67,6 +67,7 @@ class MeasurementOut(pydantic.BaseModel):
 class SurfaceOut(pydantic.BaseModel):
     """Сетка поверхности руды: z[j][i] — высота в узле (x[i], y[j])."""
 
+    grid: Literal["rect"] = "rect"
     nx: int
     ny: int
     x: list[float]
@@ -76,11 +77,26 @@ class SurfaceOut(pydantic.BaseModel):
     max: float
 
 
+class PolarSurfaceOut(pydantic.BaseModel):
+    """Полярная сетка поверхности руды: z[j][i] — высота в узле кольца j, угла i."""
+
+    grid: Literal["polar"] = "polar"
+    n_angle: int
+    n_ring: int
+    angle_deg: list[float]
+    radius_m: list[float]
+    z: list[list[float]]
+    min: float
+    max: float
+
+
 class LatestMeasurementOut(MeasurementOut):
     """Детальное представление /latest: измерение вместе с 64 лучами."""
 
     beams: list[BeamReadingOut]
-    surface: SurfaceOut | None = None
+    surface: (
+        Annotated[SurfaceOut | PolarSurfaceOut, pydantic.Field(discriminator="grid")] | None
+    ) = None
     # Время последнего изменения геометрии в ISO-8601 UTC;
     # None — геометрия из каталога и проблем с ней не было.
     geometry_version: str | None = None
