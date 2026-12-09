@@ -74,13 +74,15 @@ class QueryService:
     async def get_geometry(self, bunker_id: str) -> Geometry:
         problem = await self._bunkers.get_geometry_problem(bunker_id)
         mbr = await self._bunkers.get_mbr_geometry(bunker_id)
-        if mbr is not None:
+        if mbr is not None and mbr.vessel_type == "Rectangular":
             geometry = geometry_from_mbr(
                 bunker_id,
                 apply_pose_correction(mbr, self._pose_correction_deg.get(bunker_id, 0.0)),
                 self._catalog.geometry_for(bunker_id).shape,
             )
             return geometry.model_copy(update={"problem": problem})
+        if mbr is not None and problem is None:
+            problem = f"форма сосуда {mbr.vessel_type} пока не отображается в 3D"
         geometry = await self._bunkers.get_geometry(bunker_id)
         if geometry is None:
             raise BunkerNotFoundError()

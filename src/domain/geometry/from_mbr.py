@@ -4,7 +4,7 @@ import math
 from typing import Final
 
 from src.domain.entities.geometry import Geometry, GeometryBeam, GeometrySensor, GeometryShape
-from src.domain.geometry.mbr_geometry import MbrGeometry
+from src.domain.geometry.mbr_geometry import MbrDimensions, MbrGeometry
 from src.domain.geometry.pose import Vec3, beam_direction, sensor_axis
 from src.domain.geometry.vessel import beam_wall_point, section_levels
 
@@ -20,6 +20,8 @@ def geometry_from_mbr(
 ) -> Geometry:
     """Геометрия с размерами и позой из MBR; остальное — из шаблона."""
     dims = mbr.dimensions
+    if not isinstance(dims, MbrDimensions):
+        raise ValueError("rectangular dimensions are required for this vessel")
     shape = template_shape.model_copy(
         update={
             "bottom_x_m": dims.bottom_x,

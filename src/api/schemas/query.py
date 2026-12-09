@@ -141,8 +141,9 @@ class EdgeHealthOut(pydantic.BaseModel):
 
 class GeometryFieldChangeOut(pydantic.BaseModel):
     field: str
-    old: float | str
-    new: float | str
+    # None — поля нет в этой версии (сменилась форма сосуда).
+    old: float | str | None
+    new: float | str | None
 
 
 class GeometryChangedOut(pydantic.BaseModel):

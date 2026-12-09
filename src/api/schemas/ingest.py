@@ -41,6 +41,35 @@ class MbrDimensionsIn(pydantic.BaseModel):
         return self
 
 
+class MbrRoundDimensionsIn(pydantic.BaseModel):
+    """Круглые сечения (низ, середина, верх) и высоты частей (метры)."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    bottom_height: NonNegativeNumber
+    middle_height: NonNegativeNumber
+    top_height: NonNegativeNumber
+    bottom_diameter: PositiveNumber
+    middle_diameter: PositiveNumber
+    top_diameter: PositiveNumber
+
+    @pydantic.model_validator(mode="after")
+    def vessel_has_height(self) -> Self:
+        # Высоты частей, а не отметки: высота сосуда — их сумма.
+        if self.bottom_height + self.middle_height + self.top_height <= 0:
+            raise ValueError("vessel height (bottom + middle + top) must be > 0")
+        return self
+
+
+class MbrStarDimensionsIn(pydantic.BaseModel):
+    """Размеры сосуда формы «звезда»: диаметр и высота (метры)."""
+
+    model_config = pydantic.ConfigDict(extra="forbid")
+
+    diameter: PositiveNumber
+    height: PositiveNumber
+
+
 class MbrPointIn(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(extra="forbid")
 
@@ -71,13 +100,25 @@ class GeometryRequest(pydantic.BaseModel):
     model_config = pydantic.ConfigDict(extra="forbid")
 
     bunker_id: BunkerId
-    vessel_type: Literal["Rectangular"]
-    dimensions: MbrDimensionsIn
+    vessel_type: Literal["Rectangular", "Round", "Star"]
+    dimensions: MbrDimensionsIn | MbrRoundDimensionsIn | MbrStarDimensionsIn
     sensor: MbrSensorIn
     beams: Annotated[
         list[MbrBeamIn],
         pydantic.Field(min_length=BEAM_COUNT, max_length=BEAM_COUNT),
     ]
+
+    @pydantic.model_validator(mode="after")
+    def dimensions_match_type(self) -> Self:
+        if self.vessel_type == "Rectangular":
+            matches = isinstance(self.dimensions, MbrDimensionsIn)
+        elif self.vessel_type == "Round":
+            matches = isinstance(self.dimensions, MbrRoundDimensionsIn)
+        else:
+            matches = isinstance(self.dimensions, MbrStarDimensionsIn)
+        if not matches:
+            raise ValueError(f"dimensions do not match vessel type {self.vessel_type}")
+        return self
 
     @pydantic.model_validator(mode="after")
     def beam_indices_are_unique(self) -> Self:

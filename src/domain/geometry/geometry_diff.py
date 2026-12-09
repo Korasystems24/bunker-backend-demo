@@ -8,17 +8,6 @@ from typing import Any
 
 from src.domain.geometry.mbr_geometry import MbrGeometry
 
-_DIMENSION_FIELDS = (
-    "bottom_height",
-    "middle_height",
-    "top_height",
-    "bottom_x",
-    "bottom_y",
-    "middle_x",
-    "middle_y",
-    "top_x",
-    "top_y",
-)
 _SENSOR_FIELDS = ("alfa", "beta", "gamma")
 _SRP_FIELDS = ("x", "y", "z")
 
@@ -41,11 +30,14 @@ def geometry_diff(old: MbrGeometry, new: MbrGeometry) -> dict[str, Any]:
     changes: list[dict[str, Any]] = []
     if old.vessel_type != new.vessel_type:
         changes.append({"field": "vessel_type", "old": old.vessel_type, "new": new.vessel_type})
-    for name in _DIMENSION_FIELDS:
+    old_dimensions = old.dimensions.model_dump()
+    new_dimensions = new.dimensions.model_dump()
+    field_names = list(dict.fromkeys((*old_dimensions, *new_dimensions)))
+    for name in field_names:
         change = _field_change(
             f"dimensions.{name}",
-            getattr(old.dimensions, name),
-            getattr(new.dimensions, name),
+            old_dimensions.get(name),
+            new_dimensions.get(name),
         )
         if change is not None:
             changes.append(change)

@@ -7,7 +7,9 @@ online в выдаче — по last_seen_at; status/alerts ведёт SilenceMo
 
 import json
 from datetime import datetime
+from typing import Any
 
+import pydantic
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -38,7 +40,10 @@ _LIST_BUNKERS = text("""
            (n.last_seen_at IS NOT NULL
             AND n.last_seen_at >= now() - make_interval(secs => :stale)) AS online,
            CASE
-               WHEN g.mbr_problem IS NOT NULL THEN 'problem'
+               WHEN g.mbr_problem IS NOT NULL
+                    OR (g.mbr IS NOT NULL
+                        AND g.mbr ->> 'vessel_type' IS DISTINCT FROM 'Rectangular')
+                   THEN 'problem'
                WHEN g.mbr IS NULL THEN 'catalog'
                ELSE 'ok'
            END AS geometry_status
@@ -162,7 +167,13 @@ class SqlBunkerRepository(BunkerRepository):
                 )
             return False
         if current is not None:
-            diff = geometry_diff(MbrGeometry.model_validate(current), mbr)
+            diff: dict[str, Any]
+            try:
+                previous = MbrGeometry.model_validate(current)
+            except pydantic.ValidationError:
+                diff = {"changes": [], "beams_changed": 0}
+            else:
+                diff = geometry_diff(previous, mbr)
             await session.execute(
                 _INSERT_GEOMETRY_EVENT,
                 {"bunker_id": bunker_id, "payload": json.dumps(diff)},
