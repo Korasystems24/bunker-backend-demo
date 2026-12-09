@@ -70,8 +70,8 @@ async def test_surface_null_without_mbr_geometry(client: AsyncClient, app: FastA
     assert response.json()["surface"] is None
 
 
-async def test_round_surface_hidden_until_3d(client: AsyncClient, app: FastAPI) -> None:
-    """Круг: /geometry — каталог («пока не отображается в 3D»), поверхности в API нет (шаг 7)."""
+async def test_round_polar_surface(client: AsyncClient, app: FastAPI) -> None:
+    """Круг (шаг 7а): поверхность — полярная сетка 36 × 9 до радиуса средней части."""
     response = await client.post(
         "/api/v1/geometry", json=load_fixture("geometry-mbr-round.json"), headers=auth_headers(app)
     )
@@ -81,4 +81,10 @@ async def test_round_surface_hidden_until_3d(client: AsyncClient, app: FastAPI) 
     response = await client.get(LATEST_URL)
 
     assert response.status_code == 200
-    assert response.json()["surface"] is None
+    surface = response.json()["surface"]
+    assert surface is not None
+    assert surface["grid"] == "polar"
+    assert (surface["n_angle"], surface["n_ring"]) == (36, 9)
+    assert len(surface["z"]) == 9 and all(len(row) == 36 for row in surface["z"])
+    assert surface["radius_m"][-1] == pytest.approx(1.2)
+    assert 0.0 <= surface["min"] <= surface["max"] <= 3.4

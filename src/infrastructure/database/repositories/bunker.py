@@ -42,7 +42,8 @@ _LIST_BUNKERS = text("""
            CASE
                WHEN g.mbr_problem IS NOT NULL
                     OR (g.mbr IS NOT NULL
-                        AND g.mbr ->> 'vessel_type' IS DISTINCT FROM 'Rectangular')
+                        AND COALESCE(g.mbr ->> 'vessel_type', '')
+                            NOT IN ('Rectangular', 'Round'))
                    THEN 'problem'
                WHEN g.mbr IS NULL THEN 'catalog'
                ELSE 'ok'

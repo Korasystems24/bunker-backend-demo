@@ -74,7 +74,7 @@ class QueryService:
     async def get_geometry(self, bunker_id: str) -> Geometry:
         problem = await self._bunkers.get_geometry_problem(bunker_id)
         mbr = await self._bunkers.get_mbr_geometry(bunker_id)
-        if mbr is not None and mbr.vessel_type == "Rectangular":
+        if mbr is not None and mbr.vessel_type in ("Rectangular", "Round"):
             template_shape = self._catalog.geometry_for(bunker_id).shape
             if not isinstance(template_shape, GeometryShape):
                 raise ValueError("catalog shape must be tiered_rect")

@@ -97,17 +97,29 @@ class TestApi:
 
         assert response.status_code == 422
 
-    @pytest.mark.parametrize("name,vessel_type", [("round", "Round"), ("star", "Star")])
-    async def test_geometry_is_conditional_until_rendered(
-        self, client: AsyncClient, app: FastAPI, name: str, vessel_type: str
+    async def test_star_geometry_is_conditional_until_rendered(
+        self, client: AsyncClient, app: FastAPI
     ) -> None:
-        await client.post(URL, json=payload(name), headers=auth_headers(app))
+        await client.post(URL, json=payload("star"), headers=auth_headers(app))
 
         body = (await client.get(GET_GEOMETRY_URL)).json()
 
         assert body["source"] == "catalog"
-        assert vessel_type in body["problem"]
+        assert "Star" in body["problem"]
         assert await bunker_status(client) == "problem"
+
+    async def test_round_geometry_from_mbr(self, client: AsyncClient, app: FastAPI) -> None:
+        """Шаг 7а: круг рисуется в 3D — геометрия из MBR, без плашки «условная»."""
+        await client.post(URL, json=payload("round"), headers=auth_headers(app))
+
+        body = (await client.get(GET_GEOMETRY_URL)).json()
+
+        assert body["source"] == "mbr"
+        assert body["shape"]["type"] == "tiered_round"
+        assert body["shape"]["middle_diameter_m"] == pytest.approx(2.4)
+        assert "problem" not in body
+        assert len(body["beams"]) == 64
+        assert await bunker_status(client) == "ok"
 
     async def test_rectangular_to_round_event_and_back_ok(
         self, client: AsyncClient, app: FastAPI
