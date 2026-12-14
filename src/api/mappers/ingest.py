@@ -15,6 +15,7 @@ def telemetry_packet_to_domain(packet: TelemetryPacketIn) -> TelemetryPacket:
         avg_level=packet.avg_level,
         mass=packet.mass,
         volume=packet.volume,
+        sensor_status=packet.sensor_status,
         beams=[
             Beam(
                 height=beam.height,

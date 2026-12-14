@@ -30,7 +30,8 @@ _SELECT_MEASUREMENT_COLS = """
     round(min_level::numeric, 4)::double precision AS min_level,
     round(max_level::numeric, 4)::double precision AS max_level,
     round(volume::numeric, 4)::double precision    AS volume,
-    round(mass::numeric, 3)::double precision      AS mass
+    round(mass::numeric, 3)::double precision      AS mass,
+    sensor_status
 """
 
 # Continuous aggregate: серия — часовые бакеты; overall min/max/avg —
@@ -100,6 +101,7 @@ def _measurement_from_row(row: Any) -> Measurement:
         max_level=m["max_level"],
         volume=m["volume"],
         mass=m["mass"],
+        sensor_status=m["sensor_status"],
     )
 
 
@@ -134,7 +136,8 @@ def _stats_from_rows(rows: Sequence[Any]) -> StatsSnapshot:
 class SqlMeasurementRepository(MeasurementRepository):
     _INSERT_MEASUREMENTS = text("""
         INSERT INTO measurements
-            (bunker_id, event_id, ts, avg_level, min_level, max_level, volume, mass)
+            (bunker_id, event_id, ts, avg_level, min_level, max_level, volume, mass,
+             sensor_status)
         SELECT :bunker_id,
                item.event_id,
                item.ts,
@@ -142,7 +145,8 @@ class SqlMeasurementRepository(MeasurementRepository):
                item.min_level,
                item.max_level,
                item.volume,
-               item.mass
+               item.mass,
+               item.sensor_status
         FROM jsonb_to_recordset(CAST(:records AS jsonb)) AS item(
             event_id uuid,
             ts timestamptz,
@@ -150,7 +154,8 @@ class SqlMeasurementRepository(MeasurementRepository):
             min_level real,
             max_level real,
             volume real,
-            mass real
+            mass real,
+            sensor_status smallint
         )
         ON CONFLICT DO NOTHING
         RETURNING event_id
@@ -238,6 +243,7 @@ class SqlMeasurementRepository(MeasurementRepository):
                 "max_level": record.measurement.max_level,
                 "volume": record.measurement.volume,
                 "mass": record.measurement.mass,
+                "sensor_status": record.measurement.sensor_status,
             }
             for record in records
         ]

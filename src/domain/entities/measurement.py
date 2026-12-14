@@ -24,3 +24,4 @@ class Measurement(pydantic.BaseModel):
     max_level: float | None = None
     volume: float | None = None
     mass: float | None = None
+    sensor_status: int | None = None

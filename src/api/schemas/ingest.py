@@ -157,6 +157,7 @@ class TelemetryPacketIn(pydantic.BaseModel):
     avg_level: FiniteMeasurement | None = None
     mass: FiniteMeasurement | None = None
     volume: FiniteMeasurement | None = None
+    sensor_status: Annotated[int, pydantic.Field(ge=0)] | None = None
     beams: Annotated[list[BeamIn], pydantic.Field(min_length=BEAM_COUNT, max_length=BEAM_COUNT)]
 
 

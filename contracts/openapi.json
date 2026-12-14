@@ -1541,6 +1541,17 @@
             ],
             "title": "Mass"
           },
+          "sensor_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensor Status"
+          },
           "beams": {
             "items": {
               "$ref": "#/components/schemas/BeamReadingOut"
@@ -1874,6 +1885,17 @@
               }
             ],
             "title": "Mass"
+          },
+          "sensor_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensor Status"
           }
         },
         "type": "object",
@@ -2265,6 +2287,18 @@
               }
             ],
             "title": "Volume"
+          },
+          "sensor_status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensor Status"
           },
           "beams": {
             "items": {

@@ -42,17 +42,26 @@ class IngestionService:
                 if packet.event_id not in remaining_ids:
                     continue
                 remaining_ids.remove(packet.event_id)
-                min_level, max_level = compute_min_max_levels(packet.beams)
-                measurement = Measurement(
-                    event_id=packet.event_id,
-                    ts=packet.ts,
-                    avg_level=sanitize_avg_level(packet.avg_level),
-                    min_level=min_level,
-                    max_level=max_level,
-                    volume=packet.volume,
-                    mass=packet.mass,
-                )
-                zones = self._buildup.detect(packet.beams)
+                faulty = packet.sensor_status is not None and packet.sensor_status >= 1
+                if faulty:
+                    measurement = Measurement(
+                        event_id=packet.event_id,
+                        ts=packet.ts,
+                        sensor_status=packet.sensor_status,
+                    )
+                else:
+                    min_level, max_level = compute_min_max_levels(packet.beams)
+                    measurement = Measurement(
+                        event_id=packet.event_id,
+                        ts=packet.ts,
+                        avg_level=sanitize_avg_level(packet.avg_level),
+                        min_level=min_level,
+                        max_level=max_level,
+                        volume=packet.volume,
+                        mass=packet.mass,
+                        sensor_status=packet.sensor_status,
+                    )
+                zones = () if faulty else tuple(self._buildup.detect(packet.beams))
                 records.append(
                     TelemetryRecord(
                         measurement=measurement,

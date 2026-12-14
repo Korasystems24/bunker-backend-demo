@@ -45,6 +45,7 @@ def _measurement_out(measurement: Measurement) -> MeasurementOut:
         max_level=measurement.max_level,
         volume=measurement.volume,
         mass=measurement.mass,
+        sensor_status=measurement.sensor_status,
     )
 
 
