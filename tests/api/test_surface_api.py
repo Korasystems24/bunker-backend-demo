@@ -61,6 +61,36 @@ async def test_surface_with_mbr_geometry(client: AsyncClient, app: FastAPI) -> N
     assert len(response.json()["beams"]) == 64  # лучи как раньше
 
 
+@pytest.mark.parametrize("status", [1, 2, 98, 99])
+async def test_surface_null_on_sensor_fault(client: AsyncClient, app: FastAPI, status: int) -> None:
+    """План sensor-status-alarm: при sensor_status >= 1 лучи недостоверны (при 98 —
+    подмена MBR 1.40 м), поверхность по ним не строится; лучи отдаются как есть."""
+    await client.post(
+        "/api/v1/geometry", json=load_fixture("geometry-mbr-umb01.json"), headers=auth_headers(app)
+    )
+    fixture = load_fixture("telemetry-valid.json")
+    fixture["packets"][0]["sensor_status"] = status
+    response = await client.post("/api/v1/telemetry", json=fixture, headers=auth_headers(app))
+    assert response.status_code == 200
+
+    body = (await client.get(LATEST_URL)).json()
+
+    assert body["sensor_status"] == status
+    assert body["surface"] is None
+    assert len(body["beams"]) == 64
+
+
+async def test_surface_built_on_normal_status(client: AsyncClient, app: FastAPI) -> None:
+    await client.post(
+        "/api/v1/geometry", json=load_fixture("geometry-mbr-umb01.json"), headers=auth_headers(app)
+    )
+    fixture = load_fixture("telemetry-valid.json")
+    fixture["packets"][0]["sensor_status"] = 0
+    await client.post("/api/v1/telemetry", json=fixture, headers=auth_headers(app))
+
+    assert (await client.get(LATEST_URL)).json()["surface"] is not None
+
+
 async def test_surface_null_without_mbr_geometry(client: AsyncClient, app: FastAPI) -> None:
     await post_telemetry(client, app)
 

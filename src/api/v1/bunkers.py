@@ -107,7 +107,10 @@ async def get_geometry(
 @router.get("/{bunker_id}/measurements/latest")
 async def get_latest_measurement(bunker_id: str, container: ContainerDep) -> LatestMeasurementOut:
     measurement, beams = await container.query.get_latest_measurement(bunker_id)
-    surface = await container.query.get_surface(bunker_id, beams)
+    # sensor_status >= 1 — лучи недостоверны (при 98 MBR подменяет высоты на 1.40 м),
+    # поэтому поверхность по ним не строим; сами лучи отдаём как есть.
+    sensor_fault = measurement.sensor_status is not None and measurement.sensor_status >= 1
+    surface = None if sensor_fault else await container.query.get_surface(bunker_id, beams)
     geometry_version = await container.query.get_geometry_version(bunker_id)
     surface_out: SurfaceOut | PolarSurfaceOut | None = None
     if surface is not None:
