@@ -2116,6 +2116,17 @@
               }
             ],
             "title": "Volume"
+          },
+          "sensor_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sensor Status"
           }
         },
         "type": "object",

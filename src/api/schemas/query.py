@@ -117,6 +117,7 @@ class SeriesPointOut(pydantic.BaseModel):
     max_level: float | None = None
     mass: float | None = None
     volume: float | None = None
+    sensor_status: int | None = None
 
 
 class StatsOut(pydantic.BaseModel):

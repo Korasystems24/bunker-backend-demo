@@ -36,6 +36,8 @@ _SELECT_MEASUREMENT_COLS = """
 
 # Continuous aggregate: серия — часовые бакеты; overall min/max/avg —
 # по сырым avg_level периода. Ноль — сбой радара, в экстремумы/среднее не входит.
+# sensor_status точки — код сбоя часа (наибольший >= 1 среди замеров часа),
+# нужен для красных полос на графиках «Истории»; None — час без сбоев.
 _CAGG_STATS_SQL = """
 WITH src AS (
     SELECT bucket,
@@ -46,6 +48,13 @@ WITH src AS (
            volume
     FROM measurements_hourly
     WHERE bunker_id = :bunker_id AND bucket >= :frm
+),
+faults AS (
+    SELECT time_bucket(INTERVAL '1 hour', ts) AS bucket,
+           max(sensor_status) AS sensor_status
+    FROM measurements
+    WHERE bunker_id = :bunker_id AND ts >= :frm AND sensor_status >= 1
+    GROUP BY 1
 ),
 overall AS (
     SELECT round(
@@ -70,11 +79,13 @@ SELECT src.bucket AS ts,
        round(src.max_level::numeric, 4)::double precision AS max_level,
        round(src.mass::numeric, 3)::double precision      AS mass,
        round(src.volume::numeric, 4)::double precision    AS volume,
+       faults.sensor_status AS sensor_status,
        overall.overall_min,
        overall.overall_max,
        overall.overall_avg
 FROM src
 CROSS JOIN overall
+LEFT JOIN faults ON faults.bucket = src.bucket
 ORDER BY src.bucket
 """
 
@@ -123,6 +134,7 @@ def _stats_from_rows(rows: Sequence[Any]) -> StatsSnapshot:
                 max_level=m["max_level"],
                 mass=m["mass"],
                 volume=m["volume"],
+                sensor_status=m["sensor_status"],
             )
         )
     return StatsSnapshot(

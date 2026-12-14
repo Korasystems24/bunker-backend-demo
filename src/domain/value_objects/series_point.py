@@ -21,3 +21,4 @@ class SeriesPoint(pydantic.BaseModel):
     max_level: Rounded = None
     mass: Rounded = None
     volume: Rounded = None
+    sensor_status: int | None = None
