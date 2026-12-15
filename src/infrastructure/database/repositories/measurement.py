@@ -16,6 +16,7 @@ from src.domain.value_objects.axis_zone import AxisZone
 from src.domain.value_objects.beam import Beam
 from src.domain.value_objects.beam_reading import BeamReading
 from src.domain.value_objects.buildup_snapshot import BuildupSnapshot
+from src.domain.value_objects.fault_interval import FaultInterval
 from src.domain.value_objects.series_point import SeriesPoint
 from src.domain.value_objects.stats_snapshot import StatsSnapshot
 from src.infrastructure.database.repositories.nodes import touch_node
@@ -89,6 +90,51 @@ LEFT JOIN faults ON faults.bucket = src.bucket
 ORDER BY src.bucket
 """
 
+# Интервалы сбоев датчика за период с точным временем (полоса сбоев под графиками).
+# «Острова» сбойных замеров: новый интервал начинается со сменой кода или когда между
+# соседними сбойными замерами больше минуты И есть нормальные замеры (сбойных между ними
+# нет по построению). Нормальный дребезг короче минуты и пропуск телеметрии (строк нет)
+# интервал не обрывают. EXISTS проверяется только на разрывах длиннее минуты — их мало.
+_FAULT_INTERVALS_SQL = """
+WITH faulty AS (
+    SELECT ts,
+           sensor_status,
+           lag(ts) OVER (ORDER BY ts)            AS prev_ts,
+           lag(sensor_status) OVER (ORDER BY ts) AS prev_status
+    FROM measurements
+    WHERE bunker_id = :bunker_id AND ts >= :frm AND sensor_status >= 1
+),
+marked AS (
+    SELECT faulty.ts,
+           faulty.sensor_status,
+           CASE
+               WHEN faulty.prev_ts IS NULL THEN 1
+               WHEN faulty.sensor_status <> faulty.prev_status THEN 1
+               WHEN faulty.ts - faulty.prev_ts > INTERVAL '60 seconds'
+                    AND EXISTS (
+                        SELECT 1
+                        FROM measurements AS m
+                        WHERE m.bunker_id = :bunker_id
+                          AND m.ts > faulty.prev_ts
+                          AND m.ts < faulty.ts
+                    ) THEN 1
+               ELSE 0
+           END AS is_start
+    FROM faulty
+),
+grouped AS (
+    SELECT ts, sensor_status, sum(is_start) OVER (ORDER BY ts) AS grp
+    FROM marked
+)
+SELECT min(ts)            AS start,
+       max(ts)            AS "end",
+       min(sensor_status) AS sensor_status,
+       count(*)           AS samples
+FROM grouped
+GROUP BY grp
+ORDER BY start
+"""
+
 
 def _beam_row(bunker_id: str, ts: datetime, beam_index: int, beam: Beam) -> dict[str, Any]:
     return {
@@ -116,7 +162,7 @@ def _measurement_from_row(row: Any) -> Measurement:
     )
 
 
-def _stats_from_rows(rows: Sequence[Any]) -> StatsSnapshot:
+def _stats_from_rows(rows: Sequence[Any], fault_rows: Sequence[Any]) -> StatsSnapshot:
     series: list[SeriesPoint] = []
     overall_min: float | None = None
     overall_max: float | None = None
@@ -137,11 +183,21 @@ def _stats_from_rows(rows: Sequence[Any]) -> StatsSnapshot:
                 sensor_status=m["sensor_status"],
             )
         )
+    faults = [
+        FaultInterval(
+            start=f._mapping["start"],
+            end=f._mapping["end"],
+            sensor_status=f._mapping["sensor_status"],
+            samples=f._mapping["samples"],
+        )
+        for f in fault_rows
+    ]
     return StatsSnapshot(
         min_level=overall_min,
         max_level=overall_max,
         avg_level=overall_avg,
         series=series,
+        faults=faults,
     )
 
 
@@ -357,7 +413,12 @@ class SqlMeasurementRepository(MeasurementRepository):
 
     async def get_stats(self, bunker_id: str, *, frm: datetime) -> StatsSnapshot | None:
         params: dict[str, Any] = {"bunker_id": bunker_id, "frm": frm}
-        return await self._run_stats(_CAGG_STATS_SQL, params)
+        async with self._sessions() as session:
+            rows = (await session.execute(text(_CAGG_STATS_SQL), params)).all()
+            if not rows:
+                return None
+            fault_rows = (await session.execute(text(_FAULT_INTERVALS_SQL), params)).all()
+            return _stats_from_rows(rows, fault_rows)
 
     async def get_latest_buildup(self, bunker_id: str) -> BuildupSnapshot | None:
         async with self._sessions() as session:
@@ -380,10 +441,3 @@ class SqlMeasurementRepository(MeasurementRepository):
                 algorithm_version=first_row.algorithm_version,
                 zones=zones,
             )
-
-    async def _run_stats(self, sql: str, params: dict[str, Any]) -> StatsSnapshot | None:
-        async with self._sessions() as session:
-            rows = (await session.execute(text(sql), params)).all()
-            if not rows:
-                return None
-            return _stats_from_rows(rows)

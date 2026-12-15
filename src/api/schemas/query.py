@@ -120,12 +120,22 @@ class SeriesPointOut(pydantic.BaseModel):
     sensor_status: int | None = None
 
 
+class FaultIntervalOut(pydantic.BaseModel):
+    """Интервал сбоя датчика: время первого и последнего сбойного замера, код, число замеров."""
+
+    start: datetime
+    end: datetime
+    sensor_status: int
+    samples: int
+
+
 class StatsOut(pydantic.BaseModel):
     period: str
     min_level: float | None = None
     max_level: float | None = None
     avg_level: float | None = None
     series: list[SeriesPointOut]
+    faults: list[FaultIntervalOut] = pydantic.Field(default_factory=list)
 
 
 class AxisZoneOut(pydantic.BaseModel):

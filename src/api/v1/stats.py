@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 import fastapi
 
 from src.api.deps import ContainerDep
-from src.api.schemas.query import SeriesPointOut, StatsOut
+from src.api.schemas.query import FaultIntervalOut, SeriesPointOut, StatsOut
 
 router = fastapi.APIRouter(prefix="/api/v1/bunkers", tags=["query"])
 
@@ -24,4 +24,5 @@ async def get_stats(
         avg_level=stats.avg_level,
         # Доменные SeriesPoint → DTO: явная конвертация слоёв.
         series=[SeriesPointOut.model_validate(p.model_dump()) for p in stats.series],
+        faults=[FaultIntervalOut.model_validate(f.model_dump()) for f in stats.faults],
     )

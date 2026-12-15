@@ -1161,6 +1161,37 @@
         ],
         "title": "FatalErrorIn"
       },
+      "FaultIntervalOut": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "sensor_status": {
+            "type": "integer",
+            "title": "Sensor Status"
+          },
+          "samples": {
+            "type": "integer",
+            "title": "Samples"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "sensor_status",
+          "samples"
+        ],
+        "title": "FaultIntervalOut",
+        "description": "Интервал сбоя датчика: время первого и последнего сбойного замера, код, число замеров."
+      },
       "GeometryAccepted": {
         "properties": {
           "changed": {
@@ -2180,6 +2211,13 @@
             },
             "type": "array",
             "title": "Series"
+          },
+          "faults": {
+            "items": {
+              "$ref": "#/components/schemas/FaultIntervalOut"
+            },
+            "type": "array",
+            "title": "Faults"
           }
         },
         "type": "object",
