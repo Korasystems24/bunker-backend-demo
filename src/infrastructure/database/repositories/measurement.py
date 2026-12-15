@@ -92,32 +92,34 @@ ORDER BY src.bucket
 
 # Интервалы сбоев датчика за период с точным временем (полоса сбоев под графиками).
 # «Острова» сбойных замеров: новый интервал начинается со сменой кода или когда между
-# соседними сбойными замерами больше минуты И есть нормальные замеры (сбойных между ними
-# нет по построению). Нормальный дребезг короче минуты и пропуск телеметрии (строк нет)
-# интервал не обрывают. EXISTS проверяется только на разрывах длиннее минуты — их мало.
+# соседними сбойными замерами больше минуты И есть нормальные замеры. Нормальные замеры
+# между ними видны по номерам строк периода (rn идут не подряд) — без коррелированного
+# подзапроса: тот на сжатых чанках Timescale готовился к каждому чанку таблицы и стоил
+# секунды (прод 15.12: неделя 4,0 с → 0,10 с, месяц 4,8 с → 0,19 с, результат тот же).
+# Нормальный дребезг короче минуты и пропуск телеметрии (строк нет) интервал не обрывают.
 _FAULT_INTERVALS_SQL = """
-WITH faulty AS (
+WITH numbered AS (
+    SELECT ts, sensor_status, row_number() OVER (ORDER BY ts) AS rn
+    FROM measurements
+    WHERE bunker_id = :bunker_id AND ts >= :frm
+),
+faulty AS (
     SELECT ts,
            sensor_status,
-           lag(ts) OVER (ORDER BY ts)            AS prev_ts,
-           lag(sensor_status) OVER (ORDER BY ts) AS prev_status
-    FROM measurements
-    WHERE bunker_id = :bunker_id AND ts >= :frm AND sensor_status >= 1
+           lag(ts) OVER w            AS prev_ts,
+           lag(sensor_status) OVER w AS prev_status,
+           rn - lag(rn) OVER w       AS rn_step
+    FROM numbered
+    WHERE sensor_status >= 1
+    WINDOW w AS (ORDER BY ts)
 ),
 marked AS (
-    SELECT faulty.ts,
-           faulty.sensor_status,
+    SELECT ts,
+           sensor_status,
            CASE
-               WHEN faulty.prev_ts IS NULL THEN 1
-               WHEN faulty.sensor_status <> faulty.prev_status THEN 1
-               WHEN faulty.ts - faulty.prev_ts > INTERVAL '60 seconds'
-                    AND EXISTS (
-                        SELECT 1
-                        FROM measurements AS m
-                        WHERE m.bunker_id = :bunker_id
-                          AND m.ts > faulty.prev_ts
-                          AND m.ts < faulty.ts
-                    ) THEN 1
+               WHEN prev_ts IS NULL THEN 1
+               WHEN sensor_status <> prev_status THEN 1
+               WHEN ts - prev_ts > INTERVAL '60 seconds' AND rn_step > 1 THEN 1
                ELSE 0
            END AS is_start
     FROM faulty
